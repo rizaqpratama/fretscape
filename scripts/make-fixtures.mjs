@@ -36,6 +36,13 @@ const fixtures = {
 \\staff {tabs}
 \\tuning (e4 b3 g3 d3 a2 e2)
 :1 0.6 | \\ro :1 1.6 | \\ae (1) \\rc 2 :1 2.6 | \\ae (2) :1 3.6 | :1 4.6`,
+  // D.S. al Coda: performance order is bars 1 2 3 4 2 3 5.
+  "fixture-jumps.gp": `\\title "Fixture Jumps"
+\\tempo 120
+\\track "Guitar"
+\\staff {tabs}
+\\tuning (e4 b3 g3 d3 a2 e2)
+:1 0.6 | \\jump Segno :1 1.6 | \\jump DaCoda :1 2.6 | \\jump DalSegnoAlCoda :1 3.6 | \\jump Coda :1 4.6`,
 };
 
 for (const [name, tex] of Object.entries(fixtures)) {

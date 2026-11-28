@@ -97,6 +97,15 @@ describe("Guitar Pro import (alphaTab → Song)", () => {
     expect(tl.duration).toBeCloseTo(12);
   });
 
+  it("imports D.S. al Coda markings and follows them", async () => {
+    const { song, warnings } = await parseScoreBytes(fixture("fixture-jumps.gp"));
+    expect(warnings).toEqual([]);
+    expect(song.measures.map((m) => m.directions ?? [])).toEqual([[], ["segno"], ["to-coda"], ["ds-al-coda"], ["coda"]]);
+    const tl = compileTimeline(song);
+    expect(tl.measures.map((m) => m.written)).toEqual([0, 1, 2, 3, 1, 2, 4]);
+    expect(tl.byTrack.get(song.tracks[0]!.id)!.map((n) => n.fret)).toEqual([0, 1, 2, 3, 1, 2, 4]);
+  });
+
   it("rejects garbage with a readable error", async () => {
     await expect(parseScoreBytes(new Uint8Array([1, 2, 3, 4, 5]), "x.gp")).rejects.toThrow(/Could not read/);
   });

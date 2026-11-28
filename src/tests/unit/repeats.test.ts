@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { playbackOrder } from "@/engine/music/repeats";
+import type { Direction } from "@/engine/music/schema";
 import { compileFretscript } from "@/engine/music/fretscript";
 import { STANDARD_TUNING } from "@/engine/fretboard/tuning";
 import { compileTimeline, firstPerformance, performanceRange, toWrittenTick } from "@/engine/playback/timeline";
 import { Transport, type ScheduledNote } from "@/engine/playback/transport";
 
 const m = (patch: { repeatStart?: boolean; repeatCount?: number; alternateEndings?: number } = {}) => patch;
+const d = (directions: Direction[]) => ({ directions });
 
 describe("repeat expansion", () => {
   it("plays straight through without repeats", () => {
@@ -37,9 +39,42 @@ describe("repeat expansion", () => {
     // pass 1 and 2 take the shared ending, pass 3 the third
     expect(playbackOrder(ms)).toEqual([0, 1, 0, 1, 0, 2]);
   });
+  it("D.S. al Coda: back to the Segno, then from To Coda to the Coda", () => {
+    const ms = [m(), d(["segno"]), d(["to-coda"]), d(["ds-al-coda"]), d(["coda"])];
+    expect(playbackOrder(ms)).toEqual([0, 1, 2, 3, 1, 2, 4]);
+  });
+  it("To Coda is ignored before the jump", () => {
+    const ms = [d(["to-coda"]), m(), d(["coda"])];
+    expect(playbackOrder(ms)).toEqual([0, 1, 2]);
+  });
+  it("D.C. al Fine stops at Fine; plain D.C. plays to the end", () => {
+    expect(playbackOrder([m(), d(["fine"]), m(), d(["dc-al-fine"])])).toEqual([0, 1, 2, 3, 0, 1]);
+    expect(playbackOrder([m(), m(), d(["dc"])])).toEqual([0, 1, 2, 0, 1, 2]);
+  });
+  it("after a jump, repeats play once and take only the last ending", () => {
+    const ms = [
+      { repeatStart: true, directions: ["segno"] as Direction[] },
+      { alternateEndings: 1, repeatCount: 2 },
+      { alternateEndings: 2 },
+      d(["ds"]),
+    ];
+    expect(playbackOrder(ms)).toEqual([0, 1, 0, 2, 3, 0, 2, 3]);
+  });
+  it("a jump on a repeated bar is only taken on the last pass, and only once", () => {
+    const ms = [m({ repeatStart: true }), { repeatCount: 2, directions: ["dc"] as Direction[] }];
+    expect(playbackOrder(ms)).toEqual([0, 1, 0, 1, 0, 1]);
+  });
+  it("after the Coda, repeats behave normally again", () => {
+    const ms = [d(["segno"]), d(["to-coda"]), d(["ds-al-coda"]), { repeatStart: true, directions: ["coda"] as Direction[] }, m({ repeatCount: 2 })];
+    expect(playbackOrder(ms)).toEqual([0, 1, 2, 0, 1, 3, 4, 3, 4]);
+  });
+  it("D.S. without a Segno is ignored; D.S.S. uses the Segno-Segno", () => {
+    expect(playbackOrder([m(), d(["ds"]), m()])).toEqual([0, 1, 2]);
+    expect(playbackOrder([d(["segno"]), d(["segno-segno"]), d(["dss"])])).toEqual([0, 1, 2, 1, 2]);
+  });
   it("never loops forever on malformed input", () => {
     const ms = [m({ repeatStart: true, repeatCount: 1000 })];
-    expect(playbackOrder(ms).length).toBeLessThanOrEqual(32);
+    expect(playbackOrder(ms).length).toBeLessThanOrEqual(64); // guard: 32 × bar count + 32
   });
 });
 

@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { midiToName } from "@/engine/music/pitch";
-import type { NoteEvent, Song, Track } from "@/engine/music/schema";
+import type { Direction, NoteEvent, Song, Track } from "@/engine/music/schema";
 import type { NoteWindow } from "@/engine/playback/note-index";
 import { toWrittenTick } from "@/engine/playback/timeline";
 import { techniqueSymbol } from "@/engine/techniques/registry";
@@ -189,6 +189,48 @@ function MeasureBackgrounds({
 }
 
 /** Repeat barlines (thick + thin + dots), "×N", and "1." / "2." ending brackets. */
+const DIRECTION_LABEL: Record<Direction, string> = {
+  fine: "Fine",
+  segno: "Segno",
+  "segno-segno": "Segno Segno",
+  coda: "Coda",
+  "double-coda": "Double Coda",
+  dc: "D.C.",
+  "dc-al-coda": "D.C. al Coda",
+  "dc-al-double-coda": "D.C. al Double Coda",
+  "dc-al-fine": "D.C. al Fine",
+  ds: "D.S.",
+  "ds-al-coda": "D.S. al Coda",
+  "ds-al-double-coda": "D.S. al Double Coda",
+  "ds-al-fine": "D.S. al Fine",
+  dss: "D.S.S.",
+  "dss-al-coda": "D.S.S. al Coda",
+  "dss-al-double-coda": "D.S.S. al Double Coda",
+  "dss-al-fine": "D.S.S. al Fine",
+  "to-coda": "To Coda",
+  "to-double-coda": "To Double Coda",
+};
+/** Targets sit at the start of the bar, jumps (and "To Coda", Fine) at the end. */
+const AT_START = new Set<Direction>(["segno", "segno-segno", "coda", "double-coda"]);
+
+function DirectionMarks({ m, top }: { m: MeasureBox; top: number }) {
+  if (m.directions.length === 0) return null;
+  const start = m.directions.filter((d) => AT_START.has(d)).map((d) => DIRECTION_LABEL[d]);
+  const end = m.directions.filter((d) => !AT_START.has(d)).map((d) => DIRECTION_LABEL[d]);
+  // Above the ending bracket, if there is one.
+  const y = top - (m.alternateEndings ? 20 : 8);
+  return (
+    <g data-testid={`direction-${m.index + 1}`} fontSize={10} fontStyle="italic" fontWeight={600} fill="var(--accent)">
+      {start.length > 0 && <text x={m.x + 4} y={y}>{start.join(" · ")}</text>}
+      {end.length > 0 && (
+        <text x={m.x + m.width - 4} y={y} textAnchor="end">
+          {end.join(" · ")}
+        </text>
+      )}
+    </g>
+  );
+}
+
 function RepeatMarks({ m, top, height }: { m: MeasureBox; top: number; height: number }) {
   const dotsY = [top + height * 0.38, top + height * 0.62];
   const endings = [0, 1, 2, 3, 4, 5, 6, 7].filter((k) => m.alternateEndings & (1 << k)).map((k) => k + 1);
@@ -307,6 +349,7 @@ const TabStaff = memo(function TabStaff({ layout, song, track }: { layout: TabLa
             <line x1={m.x} x2={m.x} y1={top} y2={top + layout.staffHeight} stroke="#6b707a" />
             <line x1={m.x + m.width} x2={m.x + m.width} y1={top} y2={top + layout.staffHeight} stroke="#6b707a" />
             <RepeatMarks m={m} top={top} height={layout.staffHeight} />
+            <DirectionMarks m={m} top={top} />
             <text x={m.x + 3} y={m.y + 14} fontSize={10} fill="var(--muted)">
               {m.index + 1}
               {m.showSignature ? `  ${m.numerator}/${m.denominator}` : ""}

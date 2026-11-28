@@ -1,4 +1,4 @@
-import type { Measure, NoteEvent, Song, Track } from "@/engine/music/schema";
+import type { Direction, Measure, NoteEvent, Song, Track } from "@/engine/music/schema";
 
 export const TAB = {
   lineGap: 13,
@@ -25,6 +25,7 @@ export interface MeasureBox {
   /** Total passes on a closing repeat bar (0 = not a closing bar). */
   repeatCount: number;
   alternateEndings: number;
+  directions: readonly Direction[];
 }
 
 export interface TabLayout {
@@ -107,6 +108,7 @@ export function layoutTab(song: Song, track: Track, width: number): TabLayout {
         repeatStart: !!m.repeatStart,
         repeatCount: m.repeatCount ?? 0,
         alternateEndings: m.alternateEndings ?? 0,
+        directions: m.directions ?? [],
       };
       prevSig = sig;
       boxes.push(box);

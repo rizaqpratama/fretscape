@@ -3,6 +3,7 @@ import { measureTicks } from "@/engine/music/measures";
 import {
   SCHEMA_VERSION,
   SongSchema,
+  type Direction,
   type GuitarTechnique,
   type Measure,
   type NoteEvent,
@@ -35,6 +36,28 @@ const HARMONIC: Record<number, Extract<GuitarTechnique, { type: "harmonic" }>["k
   5: "semi",
   6: "feedback",
 };
+/** alphaTab `Direction` enum (public API) → our direction names. */
+const ALPHATAB_DIRECTION: Record<number, Direction> = {
+  0: "fine",
+  1: "segno",
+  2: "segno-segno",
+  3: "coda",
+  4: "double-coda",
+  5: "dc",
+  6: "dc-al-coda",
+  7: "dc-al-double-coda",
+  8: "dc-al-fine",
+  9: "ds",
+  10: "ds-al-coda",
+  11: "ds-al-double-coda",
+  12: "ds-al-fine",
+  13: "dss",
+  14: "dss-al-coda",
+  15: "dss-al-double-coda",
+  16: "dss-al-fine",
+  17: "to-coda",
+  18: "to-double-coda",
+};
 const DYNAMIC_VELOCITY: Record<number, number> = {
   10: 0.15, 9: 0.2, 8: 0.25, 0: 0.3, 1: 0.4, 2: 0.5, 3: 0.6, 4: 0.7, 5: 0.8, 6: 0.9, 7: 0.95, 11: 1,
 };
@@ -47,8 +70,6 @@ export function scoreToSong(score: Score, fileName?: string): ImportResult {
   const measures: Measure[] = [];
   const timeSignatures: TimeSignatureEvent[] = [];
   const tempoMap: TempoEvent[] = [{ tick: 0, bpm: score.tempo > 0 ? score.tempo : 120 }];
-  let hasDirections = false;
-
   for (const mb of score.masterBars) {
     const durationTicks = Math.max(1, mb.calculateDuration());
     const m: Measure = {
@@ -62,7 +83,10 @@ export function scoreToSong(score: Score, fileName?: string): ImportResult {
     if (mb.repeatCount > 0) m.repeatCount = mb.repeatCount;
     if (mb.alternateEndings) m.alternateEndings = mb.alternateEndings;
     if (mb.section?.text) m.marker = mb.section.text;
-    if (mb.directions && mb.directions.size > 0) hasDirections = true;
+    if (mb.directions && mb.directions.size > 0) {
+      const dirs = [...mb.directions].map((d) => ALPHATAB_DIRECTION[d]).filter((d): d is Direction => !!d);
+      if (dirs.length) m.directions = dirs;
+    }
     measures.push(m);
 
     const prev = timeSignatures[timeSignatures.length - 1];
@@ -81,11 +105,6 @@ export function scoreToSong(score: Score, fileName?: string): ImportResult {
     }
   }
   if (measures.length === 0) throw new Error("The file contains no measures.");
-  if (hasDirections) {
-    warnings.push(
-      "This file uses D.C./D.S./Coda/Fine directions, which Fretscape does not follow yet: those jumps are not played. Repeat signs and endings are.",
-    );
-  }
 
   // ── tracks ──────────────────────────────────────────────────────────────────
   const tracks: Track[] = [];

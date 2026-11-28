@@ -77,6 +77,34 @@ export const TimeSignatureEventSchema = z.object({
 });
 export type TimeSignatureEvent = z.infer<typeof TimeSignatureEventSchema>;
 
+/**
+ * Targets (where jumps land or stop) and jumps (taken at the end of their bar).
+ * "to-coda" / "to-double-coda" are only followed after a D.C./D.S. jump.
+ */
+export const DIRECTIONS = [
+  "fine",
+  "segno",
+  "segno-segno",
+  "coda",
+  "double-coda",
+  "dc",
+  "dc-al-coda",
+  "dc-al-double-coda",
+  "dc-al-fine",
+  "ds",
+  "ds-al-coda",
+  "ds-al-double-coda",
+  "ds-al-fine",
+  "dss",
+  "dss-al-coda",
+  "dss-al-double-coda",
+  "dss-al-fine",
+  "to-coda",
+  "to-double-coda",
+] as const;
+export const DirectionSchema = z.enum(DIRECTIONS);
+export type Direction = z.infer<typeof DirectionSchema>;
+
 export const MeasureSchema = z.object({
   index: z.number().int().min(0),
   startTick: z.number().int().min(0),
@@ -88,6 +116,8 @@ export const MeasureSchema = z.object({
   repeatCount: z.number().int().min(0).optional(),
   /** Alternate ending bitmask: bit k set = played on pass k + 1 ("1.", "2." brackets). */
   alternateEndings: z.number().int().min(0).optional(),
+  /** Navigation marks and jumps on this bar (Segno, Coda, Fine, D.C., D.S. al Coda, …). */
+  directions: z.array(z.lazy(() => DirectionSchema)).optional(),
   marker: z.string().optional(),
 });
 export type Measure = z.infer<typeof MeasureSchema>;

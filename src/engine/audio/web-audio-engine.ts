@@ -20,6 +20,10 @@ const BUFFER_SECONDS = 3.5;
  */
 export class WebAudioGuitarEngine implements AudioEngine {
   private ctx: AudioContext | null = null;
+
+  get context(): AudioContext | null {
+    return this.ctx;
+  }
   private master: GainNode | null = null;
   private clickBus: GainNode | null = null;
   private readonly trackBuses = new Map<string, GainNode>();

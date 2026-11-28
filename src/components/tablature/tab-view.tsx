@@ -7,7 +7,18 @@ import type { NoteWindow } from "@/engine/playback/note-index";
 import { toWrittenTick } from "@/engine/playback/timeline";
 import { techniqueSymbol } from "@/engine/techniques/registry";
 import { getController } from "@/stores/player";
+import { useListenStore } from "@/stores/listen-store";
 import { useProjectStore } from "@/stores/project-store";
+import type { Verdict } from "@/engine/feedback/feedback";
+
+const FB_CLASS: Partial<Record<Verdict, string>> = {
+  correct: "fb-correct",
+  early: "fb-timing",
+  late: "fb-timing",
+  "wrong-pitch": "fb-wrong",
+  missed: "fb-missed",
+};
+const FB_CLASSES = ["fb-correct", "fb-timing", "fb-wrong", "fb-missed"];
 import { NoteAlternatives } from "./note-alternatives";
 import { boxAtTick, layoutTab, TAB, tickToX, type MeasureBox, type TabLayout } from "./tab-layout";
 
@@ -70,6 +81,7 @@ export function TabView() {
     const elements = new Map<string, Element>();
     svg.querySelectorAll("[data-note-id]").forEach((el) => elements.set(el.getAttribute("data-note-id")!, el));
     let lit = new Set<string>();
+    let fbVersion = -1;
     const win: NoteWindow = { active: [], upcoming: [] };
     let raf = 0;
     let lastRow = -1;
@@ -100,6 +112,16 @@ export function TabView() {
       for (const id of lit) if (!next.has(id)) elements.get(id)?.classList.remove("is-active");
       for (const id of next) if (!lit.has(id)) elements.get(id)?.classList.add("is-active");
       lit = next;
+      // Feedback colours (Play along): re-apply only when the results change.
+      const fb = useListenStore.getState();
+      if (fb.resultsVersion !== fbVersion) {
+        fbVersion = fb.resultsVersion;
+        for (const el of elements.values()) el.classList.remove(...FB_CLASSES);
+        for (const [id, verdict] of Object.entries(fb.results)) {
+          const cls = FB_CLASS[verdict];
+          if (cls) elements.get(id)?.classList.add(cls);
+        }
+      }
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

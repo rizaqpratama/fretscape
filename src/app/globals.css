@@ -59,11 +59,26 @@ body {
   scrollbar-color: var(--panel-3) transparent;
 }
 
-/* Tab note highlight, toggled imperatively for performance. */
-.tab-note.is-active rect {
+/* Tab note highlight, toggled imperatively for performance. Doubled class: wins over feedback colours. */
+.tab-note.is-active.is-active rect {
   fill: var(--accent);
 }
-.tab-note.is-active text {
+.tab-note.is-active.is-active text {
   fill: var(--accent-foreground);
   font-weight: 700;
+}
+
+/* Play-along feedback on tab notes (applied imperatively). */
+.tab-note.fb-correct rect {
+  fill: rgba(107, 220, 139, 0.28);
+}
+.tab-note.fb-timing rect {
+  fill: rgba(242, 163, 58, 0.3);
+}
+.tab-note.fb-wrong rect {
+  fill: rgba(229, 88, 79, 0.35);
+}
+.tab-note.fb-missed rect {
+  stroke: rgba(229, 88, 79, 0.8);
+  stroke-dasharray: 2 2;
 }

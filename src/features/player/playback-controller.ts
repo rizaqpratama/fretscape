@@ -139,9 +139,28 @@ export class PlaybackController {
   }
 
   isAudible(trackId: string): boolean {
+    if (this.tempMuted.has(trackId)) return false;
     const { mutedTrackIds, soloTrackIds } = this.mix;
     if (soloTrackIds.length > 0) return soloTrackIds.includes(trackId);
     return !mutedTrackIds.includes(trackId);
+  }
+
+  /** Temporary mutes that are not part of the project (e.g. the track being scored). */
+  private tempMuted = new Set<string>();
+  setTemporaryMute(trackIds: readonly string[]): void {
+    this.tempMuted = new Set(trackIds);
+    this.applyMix();
+  }
+
+  /** The playback AudioContext (after the first `play()`/`resume`), for microphone analysis. */
+  async audioContext(): Promise<AudioContext | null> {
+    await this.engine.resume();
+    return this.engine.context ?? null;
+  }
+
+  /** Song time at an audio-clock time (handles speed, loops and count-in). */
+  songTimeAt(clockTime: number): number {
+    return this.transport.position(clockTime).time;
   }
 
   // ── one-shot previews (chord explorer) ────────────────────────────────────

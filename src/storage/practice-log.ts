@@ -17,6 +17,16 @@ export const PracticeSessionSchema = z.object({
   seconds: z.number().min(0),
   /** Effective BPM (tempo × speed) at the furthest point played. */
   maxBpm: z.number().min(0),
+  /** Accuracy from listening to the player (Phase 3), when the microphone was on. */
+  feedback: z
+    .object({
+      scored: z.number().int().min(0),
+      correct: z.number().int().min(0),
+      rightPitch: z.number().int().min(0),
+      /** 0–100 (on time = 1, early/late = ½). */
+      score: z.number().min(0).max(100),
+    })
+    .optional(),
 });
 export type PracticeSession = z.infer<typeof PracticeSessionSchema>;
 
@@ -28,6 +38,8 @@ export interface PracticeSummary {
   seconds: number;
   bestBpm: number;
   lastAt: number;
+  /** Best listened-to score (0–100), if any session had the microphone on. */
+  bestScore?: number;
 }
 
 export class PracticeLog {
@@ -64,11 +76,13 @@ export class PracticeLog {
           seconds: s.seconds,
           bestBpm: s.maxBpm,
           lastAt: s.endedAt,
+          ...(s.feedback ? { bestScore: s.feedback.score } : {}),
         });
       } else {
         cur.sessions++;
         cur.seconds += s.seconds;
         cur.bestBpm = Math.max(cur.bestBpm, s.maxBpm);
+        if (s.feedback) cur.bestScore = Math.max(cur.bestScore ?? 0, s.feedback.score);
       }
     }
     return [...map.values()].sort((a, b) => b.lastAt - a.lastAt);

@@ -13,6 +13,9 @@ practice loops, entirely in the browser.
   `.json` projects. Parsing runs in a Web Worker.
 - **Standard notation**: any song engraved as notation (+ tab) with a synced cursor, via alphaTab.
 - **Song structure**: repeats, 1st/2nd endings and D.C./D.S./Coda/Fine are followed in playback.
+- **Play along with feedback**: listens to your guitar (microphone or interface): tuner, latency
+  calibration, and per-note scoring (on time / early / late / wrong / missed) coloured in the tab.
+  Single notes only for now; chords are not scored.
 - **Techniques on the neck**: slides, hammer-ons/pull-offs, bends, vibrato, harmonics, palm mutes
   and dead notes are animated, with approximate audio.
 - **Fingering optimizer**: finger numbers for any tab, re-finger a track in another position,
@@ -25,7 +28,7 @@ practice loops, entirely in the browser.
 - **Exercises**: 7 technique exercises (picking, chromatic, spider, string skipping, legato,
   pentatonic runs, sweeps) with automatic tempo progression and a practice log.
 
-Status: **Phases 1 and 2 complete.** Next: Phase 3 (real-time feedback from your guitar). See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: **Phases 1–3 complete** (Phase 3 for single notes; not yet validated on real guitars). Next: Phase 4 (video export). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quick start
 

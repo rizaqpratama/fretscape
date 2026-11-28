@@ -245,6 +245,7 @@ export function ExercisePanel() {
               <div className="truncate text-xs font-medium">{s.title}</div>
               <div className="text-[11px] text-muted">
                 {s.sessions} session{s.sessions === 1 ? "" : "s"} · {Math.max(1, Math.round(s.seconds / 60))} min · up to {s.bestBpm} bpm
+                {s.bestScore !== undefined && ` · best score ${s.bestScore}`}
               </div>
               {isTechnique(s.params) && (
                 <Tip label={`Same exercise, starting at the highest tempo you played (${s.bestBpm} bpm)`}>

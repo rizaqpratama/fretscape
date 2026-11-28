@@ -18,6 +18,8 @@
 │ engine/techniques  technique registry (musical/visual/audio/education metadata)      │
 │ engine/fingering   voicings · DP optimizer · track application · alternatives          │
 │ engine/theory      chords & voicing finder · scales, spelling & position patterns     │
+│ engine/pitch-detection  YIN · monophonic note tracker (attacks, legato)              │
+│ engine/feedback    expected vs played matching, summaries, latency estimation          │
 │ engine/exercises   scale runs + technique exercises (tempo rounds) as ordinary Songs │
 ├──────────────────────────────── I/O ─────────────────────────────────────────────────┤
 │ parsers/guitar-pro   alphaTab Score → normalized Song                                 │

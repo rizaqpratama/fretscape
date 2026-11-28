@@ -18,4 +18,9 @@ export interface AudioEngine extends TransportSink {
   setMasterVolume(volume: number): void;
   dispose(): void;
   readonly stats: { scheduledNotes: number; scheduledClicks: number };
+  /**
+   * The AudioContext, when there is one. Microphone analysis must run on the same context so
+   * detections are timed on the same clock as playback.
+   */
+  readonly context?: AudioContext | null;
 }

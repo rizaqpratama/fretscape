@@ -13,6 +13,8 @@ interface Active extends PracticeMeta {
   seconds: number;
   maxBpm: number;
   playingSince: number | null;
+  /** Accuracy summed over the takes scored by the feedback engine (microphone on). */
+  fb: { scored: number; correct: number; rightPitch: number; points: number } | null;
 }
 
 /** Sessions shorter than this are not worth logging (a click to listen, then back). */
@@ -31,7 +33,7 @@ class SessionTracker {
 
   start(meta: PracticeMeta): void {
     void this.finish();
-    this.active = { ...meta, startedAt: Date.now(), seconds: 0, maxBpm: 0, playingSince: null };
+    this.active = { ...meta, startedAt: Date.now(), seconds: 0, maxBpm: 0, playingSince: null, fb: null };
     const c = getController();
     this.unsubscribe = c.onStatusChange((s) => this.onStatus(s));
     if (c.status === "playing") this.onStatus("playing");
@@ -59,6 +61,16 @@ class SessionTracker {
       endedAt: Date.now(),
       seconds: Math.round(a.seconds),
       maxBpm: Math.round(a.maxBpm),
+      ...(a.fb && a.fb.scored > 0
+        ? {
+            feedback: {
+              scored: a.fb.scored,
+              correct: a.fb.correct,
+              rightPitch: a.fb.rightPitch,
+              score: Math.round((a.fb.points / a.fb.scored) * 100),
+            },
+          }
+        : {}),
     };
     try {
       await practiceLog().add(session);
@@ -68,6 +80,17 @@ class SessionTracker {
     }
     for (const l of this.listeners) l();
     return session;
+  }
+
+  /** Add one scored take (from the feedback engine) to the running session, if any. */
+  addFeedback(take: { scored: number; correct: number; early: number; late: number }): void {
+    const a = this.active;
+    if (!a || take.scored === 0) return;
+    a.fb ??= { scored: 0, correct: 0, rightPitch: 0, points: 0 };
+    a.fb.scored += take.scored;
+    a.fb.correct += take.correct;
+    a.fb.rightPitch += take.correct + take.early + take.late;
+    a.fb.points += take.correct + 0.5 * (take.early + take.late);
   }
 
   /** Called after a session is stored (to refresh the log UI). */

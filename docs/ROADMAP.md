@@ -40,13 +40,19 @@ Acceptance criteria: see [PRODUCT.md](./PRODUCT.md#phase-1-acceptance-criteria).
 Known limits (documented, honest):
 - MusicXML import is experimental; nested repeats are not supported (D26).
 - Notation uses one voice per bar (D31).
-- Technique audio is approximate (synthesized string, no amp/effects); accuracy of the player is
-  not judged until Phase 3.
+- Technique audio is approximate (synthesized string, no amp/effects).
 
-## Phase 3 — Intelligent Guitar Trainer
-- ⏳ Audio input (AudioWorklet), YIN/MPM pitch detection, onset detection
-- ⏳ Latency calibration, timing + accuracy scoring (monophonic first), history
-- ⏳ Practice log: record accuracy, not only the highest tempo played
+## Phase 3 — Intelligent Guitar Trainer ✅ (monophonic)
+- ✅ Audio input: microphone / interface via AudioWorklet on the playback clock, analysis in a
+  worker (D32)
+- ✅ YIN pitch detection, onset detection (attacks and legato), tuner (D33)
+- ✅ Latency calibration (clicks + median delay) (D35)
+- ✅ Timing + accuracy scoring for single notes: correct / early / late / wrong / missed / extra,
+  timing tendency and consistency, tab colouring, takes (D34)
+- ✅ Practice history: scores in the practice log ("best score") (D34)
+- ⏳ Validate thresholds with real guitars, microphones and interfaces (D36)
+- ⏳ Polyphonic (chord) scoring; string / picking-direction detection; a learned model behind the
+  `FeedbackEngine` interface
 
 ## Phase 4 — Content Creation
 - ⏳ Video export (WebCodecs + muxing, MediaRecorder fallback), 16:9 / 9:16 / 1:1,

@@ -3,6 +3,7 @@
 import { Box, Eye, Layers, Square, Users, X } from "lucide-react";
 import { useEffect } from "react";
 import { ChordExplorer } from "@/components/explorer/chord-explorer";
+import { ListenDriver, ListenPanel } from "@/components/listen/listen-panel";
 import { NotationView } from "@/components/notation/notation-view";
 import { ExercisePanel } from "@/components/explorer/exercise-panel";
 import { ScaleExplorer } from "@/components/explorer/scale-explorer";
@@ -15,6 +16,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tip, TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useExplorerStore } from "@/stores/explorer-store";
+import { recentDetections, useListenStore } from "@/stores/listen-store";
 import { firstPerformance } from "@/engine/playback/timeline";
 import { importStats } from "@/features/import/import-client";
 import { getController } from "@/stores/player";
@@ -41,6 +43,18 @@ declare global {
       measureStart(index: number): number;
       notes(trackId: string): { id: string; string: number; fret: number; midi: number; finger?: number }[];
       importPath(): "none" | "worker" | "main";
+      listen(): {
+        status: string;
+        tunerMidi: number | null;
+        latencyMs: number;
+        score: number | null;
+        scored: number;
+        verdicts: Record<string, string>;
+        /** Song times (latency not applied) of the latest pitched detections. */
+        onsetSongTimes: number[];
+      };
+      /** Test-only: set the latency without the calibration UI. */
+      setLatencyMs(ms: number): void;
     };
   }
 }
@@ -113,6 +127,21 @@ function installDebugHandle() {
     importPath() {
       return importStats.last;
     },
+    listen() {
+      const l = useListenStore.getState();
+      return {
+        status: l.status,
+        tunerMidi: l.tuner.midi,
+        latencyMs: l.latencyMs,
+        score: l.take?.score ?? null,
+        scored: l.take?.scored ?? 0,
+        verdicts: { ...l.results },
+        onsetSongTimes: recentDetections.map((t) => getController().songTimeAt(t)),
+      };
+    },
+    setLatencyMs(ms) {
+      useListenStore.getState().setLatencyMs(ms);
+    },
     notes(trackId) {
       const t = useProjectStore.getState().song.tracks.find((x) => x.id === trackId);
       return (t?.notes ?? []).map((n) => ({
@@ -154,12 +183,12 @@ function LowerPanel() {
   const panel = useExplorerStore((s) => s.panel);
   const setPanel = useExplorerStore((s) => s.setPanel);
   // Song views (tab, notation) follow playback; explorers replace the fretboard's content.
-  const songView = panel === "tab" || panel === "notation";
+  const songView = panel === "tab" || panel === "notation" || panel === "listen";
   return (
     <div
       className={cn(
         "flex flex-col border-t border-border bg-panel",
-        !songView || panel === "notation" ? "min-h-[300px] flex-[3]" : "min-h-[180px] flex-[2]",
+        panel === "listen" ? "min-h-[420px] flex-[4]" : !songView || panel === "notation" ? "min-h-[300px] flex-[3]" : "min-h-[180px] flex-[2]",
       )}
     >
       <div className="flex items-center gap-2 border-b border-border px-3 pt-1.5">
@@ -168,6 +197,7 @@ function LowerPanel() {
             [
               { id: "tab", label: "Tablature" },
               { id: "notation", label: "Notation" },
+              { id: "listen", label: "Play along" },
               { id: "chords", label: "Chords" },
               { id: "scales", label: "Scales" },
               { id: "exercises", label: "Exercises" },
@@ -179,7 +209,7 @@ function LowerPanel() {
               aria-selected={panel === t.id}
               data-testid={`panel-${t.id}`}
               onClick={() => {
-                if (t.id !== "tab" && t.id !== "notation") getController().pause();
+                if (t.id !== "tab" && t.id !== "notation" && t.id !== "listen") getController().pause();
                 setPanel(t.id);
               }}
               className={cn(
@@ -202,7 +232,12 @@ function LowerPanel() {
       {songView ? (
         <>
           <TimelineStrip />
-          <div className="min-h-0 flex-1">{panel === "tab" ? <TabView /> : <NotationView />}</div>
+          {panel === "listen" && (
+            <div className="h-[230px] shrink-0 border-b border-border">
+              <ListenPanel />
+            </div>
+          )}
+          <div className="min-h-0 flex-1">{panel === "notation" ? <NotationView /> : <TabView />}</div>
         </>
       ) : (
         <div className="min-h-0 flex-1">
@@ -230,6 +265,7 @@ export function Workspace() {
   return (
     <TooltipProvider delayDuration={300}>
       <div className="flex h-full flex-col bg-background text-foreground">
+        <ListenDriver />
         <Toolbar />
         <div className="flex min-h-0 flex-1">
           <Sidebar />

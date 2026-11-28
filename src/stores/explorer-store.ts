@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { DEFAULT_EXERCISE, type ExerciseParams } from "@/engine/exercises/technique";
 import type { Inversion } from "@/engine/theory/chords";
 
-export type LowerPanel = "tab" | "notation" | "chords" | "scales" | "exercises";
+export type LowerPanel = "tab" | "notation" | "listen" | "chords" | "scales" | "exercises";
 export type ExplorerLabels = "finger" | "note" | "interval";
 
 /** What the fretboard shows instead of the song while an explorer is open. */

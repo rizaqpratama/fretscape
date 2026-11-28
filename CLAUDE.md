@@ -22,6 +22,9 @@ Read `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before changing engine code.
   `toWrittenTick`; bar numbers shown to users and stored loops are written bars.
 - **alphaTab's attribution** ("♪ alphaTab.net" on rendered scores) must never be hidden, covered
   or cropped (licence terms; see DECISIONS D31). Fonts are copied by `npm run assets`.
+- **Microphone analysis** runs on the playback AudioContext (same clock) and in
+  `workers/analysis.worker.ts`, never on the main or audio thread. Scoring is single-note only:
+  never present chords, strings or picking direction as judged (see DECISIONS D32–D36).
 - **Parsers only produce `Song`s.** Nothing downstream may depend on alphaTab types.
 - **Per-frame work is imperative.** `useFrame`/`requestAnimationFrame` mutate refs and Three.js
   objects; do not set React state per frame. Hold mutable scene objects in refs (React Compiler lint).
@@ -38,6 +41,6 @@ Read `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before changing engine code.
 - Record notable decisions in `docs/DECISIONS.md` and update `docs/ROADMAP.md`.
 
 ## Layout
-`src/engine` (music, fretboard, playback, audio, techniques, fingering, theory, exercises) · `src/parsers` · `src/storage` ·
+`src/engine` (music, fretboard, playback, audio, techniques, fingering, theory, exercises, pitch-detection, feedback) · `src/parsers` · `src/storage` ·
 `src/exporters` (alphaTex for notation) · `src/stores` (Zustand + controller singleton) · `src/features/player` · `src/components`
-(ui, workspace, fretboard, tablature, notation, transport, explorer) · `src/tests` (unit + fixtures) · `e2e/`.
+(ui, workspace, fretboard, tablature, notation, transport, explorer, listen) · `src/tests` (unit + fixtures) · `e2e/`.

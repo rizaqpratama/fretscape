@@ -17,7 +17,7 @@ import { labelTexture, stringColor } from "./labels";
 /** Exaggerated string radii (real gauges are invisible at this scale). High e first. */
 const STRING_RADII = [0.0042, 0.0055, 0.007, 0.0095, 0.0125, 0.016, 0.018, 0.02];
 const ACTIVE_POOL = 24;
-const UPCOMING_POOL = 64;
+const UPCOMING_POOL = 112;
 const HIGHWAY_SPEED = 0.9; // scene units per second of lookahead
 
 export function stringHeight(x: number, L: number): number {
@@ -347,13 +347,15 @@ function renderOverlay(
     u.uActive!.value = st.activeLevel;
   }
   const markers: string[] = [];
+  const primary = overlay.notes.filter((n) => n.emphasis !== "secondary");
+  const secondary = overlay.notes.filter((n) => n.emphasis === "secondary");
   pools.active.forEach((m, k) => {
-    const n = overlay.notes[k];
+    const n = primary[k];
     if (!n) {
       m.group.visible = false;
       return;
     }
-    markers.push(`chord-${n.string}-${n.fret}`);
+    markers.push(`${overlay.kind}-${n.string}-${n.fret}`);
     const x = fretToX(n.fret, L);
     m.group.position.set(x, stringHeight(x, L) + 0.03, stringOffset(n.string, stringCount, x, L));
     const color = stringColor(n.string);
@@ -369,9 +371,26 @@ function renderOverlay(
     m.label.visible = true;
     m.group.visible = true;
   });
-  // Muted strings: an × just behind the nut.
+  // Secondary notes (dimmed, smaller), then muted strings as × just behind the nut.
   pools.upcoming.forEach((m, k) => {
-    const s = overlay.muted[k];
+    const n = secondary[k];
+    if (n) {
+      const x = fretToX(n.fret, L);
+      m.group.position.set(x, stringHeight(x, L) + 0.03, stringOffset(n.string, stringCount, x, L));
+      const color = n.root ? "#f2a33a" : stringColor(n.string);
+      m.ball.visible = true;
+      m.ball.material.color.set(color);
+      m.ball.material.emissive.set(color);
+      m.ball.material.opacity = 0.45;
+      m.ball.scale.setScalar(0.9);
+      m.ring.visible = false;
+      const text = labels === "finger" ? n.label.note : n.label[labels];
+      setLabel(m, text, "#9aa0a8", null);
+      m.label.visible = true;
+      m.group.visible = true;
+      return;
+    }
+    const s = overlay.muted[k - secondary.length];
     if (s === undefined) {
       m.group.visible = false;
       return;

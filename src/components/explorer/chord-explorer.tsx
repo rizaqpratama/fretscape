@@ -22,6 +22,7 @@ import { useExplorerStore, type ExplorerLabels, type FretboardOverlay } from "@/
 import { getController } from "@/stores/player";
 import { useProjectStore } from "@/stores/project-store";
 import { ChordDiagram } from "./chord-diagram";
+import { RootPicker } from "./root-picker";
 
 const GROUPS: { id: string; label: string }[] = [
   { id: "triad", label: "Triads" },
@@ -87,23 +88,7 @@ export function ChordExplorer() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="chord-explorer">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2">
-        <div className="flex items-center gap-0.5" role="radiogroup" aria-label="Root">
-          {Array.from({ length: 12 }, (_, pc) => (
-            <button
-              key={pc}
-              role="radio"
-              aria-checked={pc === rootPc}
-              data-testid={`root-${rootName(pc)}`}
-              onClick={() => setChord({ rootPc: pc })}
-              className={cn(
-                "h-7 min-w-8 rounded px-1.5 text-xs font-semibold transition-colors",
-                pc === rootPc ? "bg-accent text-accent-foreground" : "bg-panel-2 text-muted hover:text-foreground",
-              )}
-            >
-              {rootName(pc)}
-            </button>
-          ))}
-        </div>
+        <RootPicker value={rootPc} onChange={(pc) => setChord({ rootPc: pc })} />
         <Select value={qualityId} onValueChange={(id) => setChord({ qualityId: id })}>
           <SelectTrigger className="h-7 w-44 text-xs" aria-label="Chord quality" data-testid="quality-select">
             <SelectValue>{quality.name}</SelectValue>

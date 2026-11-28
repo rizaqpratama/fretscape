@@ -75,6 +75,8 @@ interface State {
   undo: { song: Song; label: string } | null;
   /** Per-user fingering preferences (remembered in this browser). */
   fingeringPrefs: FingeringUiPrefs;
+  /** While practicing a generated exercise: the project to return to. */
+  exerciseReturn: Pick<State, "projectId" | "projectName" | "createdAt" | "song" | "settings" | "dirty" | "undo"> | null;
 }
 
 interface Actions {
@@ -105,6 +107,9 @@ interface Actions {
   setEventPositions(trackId: string, noteIds: string[], notes: readonly FingeredNote[]): void;
   undoLast(): void;
   setFingeringPrefs(patch: Partial<FingeringUiPrefs>): void;
+  // exercises
+  loadExercise(song: Song): void;
+  returnFromExercise(): void;
   // files & projects
   importFile(file: File): Promise<void>;
   loadDemo(): void;
@@ -140,7 +145,7 @@ export const useProjectStore = create<ProjectStore>()(
         const c = getController();
         c.load(song);
         applySettingsToController(settings);
-        set({ song, settings, status: c.status, selectionAnchor: null, undo: null, ...meta });
+        set({ song, settings, status: c.status, selectionAnchor: null, undo: null, exerciseReturn: null, ...meta });
       };
       /** Edit the current song in place, keeping playback position and an undo step. */
       const editSong = (next: Song, label: string) => {
@@ -174,6 +179,7 @@ export const useProjectStore = create<ProjectStore>()(
         selectionAnchor: null,
         undo: null,
         fingeringPrefs: DEFAULT_FINGERING_UI,
+        exerciseReturn: null,
 
         init() {
           const c = getController();
@@ -314,6 +320,41 @@ export const useProjectStore = create<ProjectStore>()(
           const track = get().song.tracks.find((t) => t.id === trackId);
           if (!track) return;
           editSong(withTrack(get().song, setEventPositions(track, noteIds, notes)), "note position");
+        },
+        loadExercise(song) {
+          const s = get();
+          // Keep the original project (only the first time, so chained exercises return home).
+          const back =
+            s.exerciseReturn ??
+            ({
+              projectId: s.projectId,
+              projectName: s.projectName,
+              createdAt: s.createdAt,
+              song: s.song,
+              settings: s.settings,
+              dirty: s.dirty,
+              undo: s.undo,
+            } satisfies NonNullable<State["exerciseReturn"]>);
+          const settings: PracticeSettings = { ...defaultPracticeSettings(song), metronome: true, countIn: true };
+          loadSong(song, settings, {
+            projectId: null,
+            projectName: song.title,
+            createdAt: Date.now(),
+            dirty: false,
+            exerciseReturn: back,
+          });
+        },
+        returnFromExercise() {
+          const back = get().exerciseReturn;
+          if (!back) return;
+          loadSong(back.song, back.settings, {
+            projectId: back.projectId,
+            projectName: back.projectName,
+            createdAt: back.createdAt,
+            dirty: back.dirty,
+            exerciseReturn: null,
+          });
+          set({ undo: back.undo });
         },
         setFingeringPrefs(patch) {
           set((s) => ({ fingeringPrefs: { ...s.fingeringPrefs, ...patch } }));

@@ -17,7 +17,8 @@
 │ engine/audio       AudioEngine interface · WebAudioGuitarEngine (Karplus-Strong)      │
 │ engine/techniques  technique registry (musical/visual/audio/education metadata)      │
 │ engine/fingering   voicings · DP optimizer · track application · alternatives          │
-│ engine/theory      chord qualities & spelling · chord voicing finder                   │
+│ engine/theory      chords & voicing finder · scales, spelling & position patterns     │
+│ engine/exercises   generated practice material as ordinary Songs (scale runs)          │
 ├──────────────────────────────── I/O ─────────────────────────────────────────────────┤
 │ parsers/guitar-pro   alphaTab Score → normalized Song                                 │
 │ parsers/midi         own SMF reader/writer → fingering optimizer → Song               │

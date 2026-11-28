@@ -3,6 +3,7 @@
 import { Box, Eye, Layers, Square, Users, X } from "lucide-react";
 import { useEffect } from "react";
 import { ChordExplorer } from "@/components/explorer/chord-explorer";
+import { ScaleExplorer } from "@/components/explorer/scale-explorer";
 import { FretboardCanvas } from "@/components/fretboard/fretboard-canvas";
 import { debugFrame } from "@/components/fretboard/live-layer";
 import { TabView } from "@/components/tablature/tab-view";
@@ -116,6 +117,30 @@ function installDebugHandle() {
   };
 }
 
+/** Shown while a generated exercise is loaded: what it is and the way back. */
+function ExerciseBanner() {
+  const back = useProjectStore((s) => s.exerciseReturn);
+  const title = useProjectStore((s) => s.projectName);
+  const returnFromExercise = useProjectStore((s) => s.returnFromExercise);
+  if (!back) return null;
+  return (
+    <div className="ml-auto flex items-center gap-2 pb-1 text-xs" data-testid="exercise-banner">
+      <span className="rounded bg-accent/15 px-2 py-0.5 text-accent">Exercise</span>
+      <span className="max-w-[40ch] truncate text-muted">{title}</span>
+      <button
+        className="rounded border border-border px-2 py-0.5 hover:bg-panel-3"
+        onClick={() => {
+          getController().stop();
+          returnFromExercise();
+        }}
+        data-testid="exercise-return"
+      >
+        Back to “{back.projectName}”
+      </button>
+    </div>
+  );
+}
+
 function LowerPanel() {
   const panel = useExplorerStore((s) => s.panel);
   const setPanel = useExplorerStore((s) => s.setPanel);
@@ -123,7 +148,7 @@ function LowerPanel() {
     <div
       className={cn(
         "flex flex-col border-t border-border bg-panel",
-        panel === "chords" ? "min-h-[300px] flex-[3]" : "min-h-[180px] flex-[2]",
+        panel !== "tab" ? "min-h-[300px] flex-[3]" : "min-h-[180px] flex-[2]",
       )}
     >
       <div className="flex items-center gap-2 border-b border-border px-3 pt-1.5">
@@ -132,6 +157,7 @@ function LowerPanel() {
             [
               { id: "tab", label: "Tablature" },
               { id: "chords", label: "Chords" },
+              { id: "scales", label: "Scales" },
             ] as const
           ).map((t) => (
             <button
@@ -151,15 +177,13 @@ function LowerPanel() {
               {t.label}
             </button>
           ))}
-          <Tip label="Scale explorer is next in Phase 2 — not built yet">
-            <span role="tab" aria-disabled className="cursor-not-allowed px-3 py-1.5 text-xs font-medium text-muted/50">
-              Scales
-            </span>
-          </Tip>
         </div>
-        {panel === "chords" && (
-          <span className="ml-auto pb-1 text-[11px] text-muted">The fretboard shows the selected chord · back to Tablature for the song</span>
+        {panel !== "tab" && (
+          <span className="ml-auto pb-1 text-[11px] text-muted">
+            The fretboard shows the selected {panel === "chords" ? "chord" : "scale"} · back to Tablature for the song
+          </span>
         )}
+        {panel === "tab" && <ExerciseBanner />}
       </div>
       {panel === "tab" ? (
         <>
@@ -169,9 +193,7 @@ function LowerPanel() {
           </div>
         </>
       ) : (
-        <div className="min-h-0 flex-1">
-          <ChordExplorer />
-        </div>
+        <div className="min-h-0 flex-1">{panel === "chords" ? <ChordExplorer /> : <ScaleExplorer />}</div>
       )}
     </div>
   );

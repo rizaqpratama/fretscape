@@ -144,10 +144,20 @@ export function Sidebar() {
               <span className="flex-1">Chord library</span>
             </button>
           </li>
-          {[
-            { icon: Music2, name: "Scale library" },
-            { icon: Dumbbell, name: "Practice exercises" },
-          ].map(({ icon: Icon, name }) => (
+          <li>
+            <button
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-panel-3"
+              onClick={() => {
+                getController().pause();
+                setPanel("scales");
+              }}
+              data-testid="open-scale-library"
+            >
+              <Music2 className="h-4 w-4 text-accent" />
+              <span className="flex-1">Scale library</span>
+            </button>
+          </li>
+          {[{ icon: Dumbbell, name: "Practice exercises" }].map(({ icon: Icon, name }) => (
             <li key={name} className="flex cursor-not-allowed items-center gap-2 rounded px-2 py-1.5 text-sm text-muted/70">
               <Icon className="h-4 w-4" />
               <span className="flex-1">{name}</span>
@@ -155,7 +165,7 @@ export function Sidebar() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[11px] text-muted/80">Scales and exercises are planned for Phase 2 — not built yet.</p>
+        <p className="mt-2 text-[11px] text-muted/80">More exercise types (picking, legato, string skipping) are planned for Phase 2. Scale runs are available in the Scale library.</p>
       </Section>
 
       <div className="mt-auto px-3 py-3 text-[11px] leading-relaxed text-muted/70">

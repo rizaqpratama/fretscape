@@ -22,7 +22,11 @@ Known Phase 1 limits (documented, honest):
 - MusicXML import is available through alphaTab but marked experimental.
 
 ## Phase 2 — Practice Studio 🚧
-- ⏳ Scale explorer (major, minors, pentatonics, blues, modes; positions; intervals)
+- ✅ Scale explorer: 12 scales (major, 3 minors, 2 pentatonics, blues, 6 modes) in any key,
+  degree-correct spelling, pentatonic boxes and 3-notes-per-string positions with fingers,
+  whole-neck view, neck map, finger / note / interval labels on the 3D neck
+- ✅ Scale runs as practice songs (tempo, 8ths/triplets/16ths, direction, repeats), with return
+- ⏳ Scales: CAGED positions for 7-note scales, sequences (thirds, groups of 3/4)
 - ✅ Chord explorer: 17 qualities × 12 roots, every playable voicing fingered (barres, canonical
   open fingerings), named (open / CAGED shapes), inversion filter, chord charts, shown on the
   3D neck with finger / note / interval labels, strum preview

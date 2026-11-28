@@ -142,3 +142,23 @@ A preview strum is a one-shot sound, not timeline playback, so `PlaybackControll
 pauses the song and schedules notes directly on the AudioEngine at audio-clock times. No second
 transport or timer is introduced. While an explorer is open, the fretboard shows a static
 overlay (`stores/explorer-store.ts`) instead of the song; Space strums the chord.
+
+## D21 — Scale patterns are generated, not hand-written
+Positions come from one rule: start on scale degree k on the lowest string (fret 0–11) and walk
+up the scale N notes per string. N = 2 reproduces the five standard pentatonic boxes; N = 3 the
+seven 3-notes-per-string patterns. Position 1 starts on the root (the usual teaching numbering).
+Scales with extra tones over a box base (blues = minor pentatonic + ♭5) place each extra tone
+between consecutive base notes: on the lower note's string if within a fret of the box, else on
+the next string. That reproduces the conventional blues box, including the ♭5 on the G string,
+which a first "inside one string's range" rule missed.
+Spelling is by degree (one letter per degree); the root spelling with fewer accidentals wins
+(C♯ minor, D♭ major), ties go to flats.
+**Trade-offs:** no CAGED-position system for 7-note scales yet (3NPS only); per-string fingering
+is a simple rule (1-2-4 / 1-3-4, pinky on 3-fret gaps), not run through the DP optimizer.
+
+## D22 — Generated exercises are ordinary songs, with a way back
+"Practice in player" turns a pattern into a `Song` (alternate picking, fingers, final note held)
+and loads it like any import, with metronome and count-in on. The current project is
+snapshotted (song, settings, unsaved flag, undo) and a banner returns to it. Loading any other
+song clears the snapshot. Reusing the song model means loops, speed, tab sync and saving work
+for exercises with no extra code; this is the foundation for the exercise generator.

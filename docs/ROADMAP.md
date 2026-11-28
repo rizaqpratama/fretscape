@@ -31,8 +31,9 @@ Known Phase 1 limits (documented, honest):
   open fingerings), named (open / CAGED shapes), inversion filter, chord charts, shown on the
   3D neck with finger / note / interval labels, strum preview
 - ⏳ Chord explorer: drop-2/3 and rootless jazz voicings, triad-only view, add to a practice list
-- ⏳ Exercise generator → emits normal `Song`s (alternate picking, string skipping,
-  chromatic, pentatonic runs, legato, finger independence, sweeps)
+- ✅ Exercise generator → normal `Song`s: alternate picking, chromatic, finger independence,
+  string skipping, legato, pentatonic runs, sweep picking; 3 levels each; start fret, string
+  range, notes per beat, repetitions; preview on the neck
 - ✅ Fingering optimizer: DP over voicing × hand position, finger numbers, locked tab,
   preferences (open strings, anchor position, stretch, shifts), per-note alternatives ranked by
   full-path cost, whole-track alternatives by position — with UI (add fingers / re-finger / undo /
@@ -41,7 +42,8 @@ Known Phase 1 limits (documented, honest):
 - ✅ Fingering: familiar open-chord shapes (canonical fingers, landing bonus), saturating shift
   cost, preference sliders (open strings, target position, stretches, shapes)
 - ⏳ Technique visualization for more techniques (bends, vibrato, harmonics)
-- ⏳ Progressive BPM training, practice sessions
+- ✅ Progressive BPM training (tempo rounds in the tempo map), practice log with time played,
+  highest tempo played and "continue from"
 - ⏳ Repeat expansion; parser in a Web Worker; ASCII tab import
 
 ## Phase 3 — Intelligent Guitar Trainer

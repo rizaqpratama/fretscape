@@ -1,13 +1,5 @@
-import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { closeFretscapeDB, openFretscapeDB } from "./db";
 import { ProjectSchema, sanitizeSettings, type Project } from "./project";
-
-interface FretscapeDB extends DBSchema {
-  projects: {
-    key: string;
-    value: Project;
-    indexes: { "by-updated": number };
-  };
-}
 
 export interface ProjectSummary {
   id: string;
@@ -17,23 +9,13 @@ export interface ProjectSummary {
   trackCount: number;
 }
 
-const DB_NAME = "fretscape";
-const DB_VERSION = 1;
 
 /** Local project persistence (IndexedDB). Everything read back is validated. */
 export class ProjectRepository {
-  private dbPromise: Promise<IDBPDatabase<FretscapeDB>> | null = null;
+  constructor(private readonly dbName?: string) {}
 
-  constructor(private readonly dbName = DB_NAME) {}
-
-  private db(): Promise<IDBPDatabase<FretscapeDB>> {
-    this.dbPromise ??= openDB<FretscapeDB>(this.dbName, DB_VERSION, {
-      upgrade(db) {
-        const store = db.createObjectStore("projects", { keyPath: "id" });
-        store.createIndex("by-updated", "updatedAt");
-      },
-    });
-    return this.dbPromise;
+  private db() {
+    return openFretscapeDB(this.dbName);
   }
 
   async save(project: Project): Promise<Project> {
@@ -62,8 +44,7 @@ export class ProjectRepository {
   }
 
   async close(): Promise<void> {
-    if (this.dbPromise) (await this.dbPromise).close();
-    this.dbPromise = null;
+    await closeFretscapeDB(this.dbName);
   }
 }
 

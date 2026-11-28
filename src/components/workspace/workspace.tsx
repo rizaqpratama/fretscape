@@ -3,6 +3,7 @@
 import { Box, Eye, Layers, Square, Users, X } from "lucide-react";
 import { useEffect } from "react";
 import { ChordExplorer } from "@/components/explorer/chord-explorer";
+import { ExercisePanel } from "@/components/explorer/exercise-panel";
 import { ScaleExplorer } from "@/components/explorer/scale-explorer";
 import { FretboardCanvas } from "@/components/fretboard/fretboard-canvas";
 import { debugFrame } from "@/components/fretboard/live-layer";
@@ -158,6 +159,7 @@ function LowerPanel() {
               { id: "tab", label: "Tablature" },
               { id: "chords", label: "Chords" },
               { id: "scales", label: "Scales" },
+              { id: "exercises", label: "Exercises" },
             ] as const
           ).map((t) => (
             <button
@@ -180,7 +182,8 @@ function LowerPanel() {
         </div>
         {panel !== "tab" && (
           <span className="ml-auto pb-1 text-[11px] text-muted">
-            The fretboard shows the selected {panel === "chords" ? "chord" : "scale"} · back to Tablature for the song
+            The fretboard shows the selected {panel === "chords" ? "chord" : panel === "scales" ? "scale" : "exercise pattern"} · back to
+            Tablature for the song
           </span>
         )}
         {panel === "tab" && <ExerciseBanner />}
@@ -193,7 +196,9 @@ function LowerPanel() {
           </div>
         </>
       ) : (
-        <div className="min-h-0 flex-1">{panel === "chords" ? <ChordExplorer /> : <ScaleExplorer />}</div>
+        <div className="min-h-0 flex-1">
+          {panel === "chords" ? <ChordExplorer /> : panel === "scales" ? <ScaleExplorer /> : <ExercisePanel />}
+        </div>
       )}
     </div>
   );

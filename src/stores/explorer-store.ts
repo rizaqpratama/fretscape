@@ -1,14 +1,15 @@
 "use client";
 
 import { create } from "zustand";
+import { DEFAULT_EXERCISE, type ExerciseParams } from "@/engine/exercises/technique";
 import type { Inversion } from "@/engine/theory/chords";
 
-export type LowerPanel = "tab" | "chords" | "scales";
+export type LowerPanel = "tab" | "chords" | "scales" | "exercises";
 export type ExplorerLabels = "finger" | "note" | "interval";
 
 /** What the fretboard shows instead of the song while an explorer is open. */
 export interface FretboardOverlay {
-  kind: "chord" | "scale";
+  kind: "chord" | "scale" | "exercise";
   notes: {
     string: number;
     fret: number;
@@ -39,6 +40,9 @@ interface ExplorerState {
   /** 0 = whole neck, otherwise the 1-based pattern index. */
   patternIndex: number;
   exercise: ScaleExerciseOptions;
+  /** Technique exercise generator settings. */
+  technique: ExerciseParams;
+  setTechnique(patch: Partial<ExerciseParams>): void;
   setScale(patch: Partial<Pick<ExplorerState, "scaleRootPc" | "scaleId" | "patternIndex">>): void;
   setExercise(patch: Partial<ScaleExerciseOptions>): void;
   setOverlay(overlay: FretboardOverlay | null): void;
@@ -62,6 +66,8 @@ export const useExplorerStore = create<ExplorerState>()((set) => ({
   exercise: { bpm: 80, notesPerBeat: 2, direction: "up-down", repeats: 2 },
   setScale: (patch) => set(patch),
   setExercise: (patch) => set((s) => ({ exercise: { ...s.exercise, ...patch } })),
+  technique: DEFAULT_EXERCISE,
+  setTechnique: (patch) => set((s) => ({ technique: { ...s.technique, ...patch } })),
   setOverlay: (overlay) => set({ overlay }),
   rootPc: 0,
   qualityId: "maj",

@@ -18,7 +18,7 @@
 │ engine/techniques  technique registry (musical/visual/audio/education metadata)      │
 │ engine/fingering   voicings · DP optimizer · track application · alternatives          │
 │ engine/theory      chords & voicing finder · scales, spelling & position patterns     │
-│ engine/exercises   generated practice material as ordinary Songs (scale runs)          │
+│ engine/exercises   scale runs + technique exercises (tempo rounds) as ordinary Songs │
 ├──────────────────────────────── I/O ─────────────────────────────────────────────────┤
 │ parsers/guitar-pro   alphaTab Score → normalized Song                                 │
 │ parsers/midi         own SMF reader/writer → fingering optimizer → Song               │
@@ -121,6 +121,7 @@ fits a hand span) ─handStates─▶ (voicing, index-finger fret, fingers, stat
 
 ## Persistence
 
+`storage/db.ts` opens the versioned database (v1 projects, v2 practice log).
 `storage/project-repository.ts` stores `Project { id, name, song, settings, updatedAt }`
 in IndexedDB. Everything read back is validated with Zod; `schemaVersion` allows
 migrations. JSON export/import uses the same schema.

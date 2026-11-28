@@ -116,7 +116,11 @@ export function ScaleExplorer() {
       ...opts,
     });
     getController().stop();
-    loadExercise(song);
+    loadExercise(song, {
+      exerciseKey: `scale-run:${scaleId}:${scaleRootPc}:${pattern.index}`,
+      title: song.title,
+      params: { kind: "scale-run", scaleId, rootPc: scaleRootPc, pattern: pattern.index, ...opts },
+    });
     setPanel("tab");
   };
 

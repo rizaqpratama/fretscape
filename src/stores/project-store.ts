@@ -28,6 +28,7 @@ import {
 } from "@/storage/project";
 import { projectRepository } from "@/storage/project-repository";
 import { getController } from "./player";
+import { sessionTracker, type PracticeMeta } from "@/features/practice/session-tracker";
 
 export type ViewMode = "neck3d" | "flat2d" | "player" | "instructor" | "highway";
 export type LabelMode = "fret" | "note" | "finger";
@@ -108,7 +109,7 @@ interface Actions {
   undoLast(): void;
   setFingeringPrefs(patch: Partial<FingeringUiPrefs>): void;
   // exercises
-  loadExercise(song: Song): void;
+  loadExercise(song: Song, practice?: PracticeMeta): void;
   returnFromExercise(): void;
   // files & projects
   importFile(file: File): Promise<void>;
@@ -142,6 +143,8 @@ export const useProjectStore = create<ProjectStore>()(
       const notify = (n: Notice) => set((s) => ({ notices: [...s.notices.slice(-3), n] }));
 
       const loadSong = (song: Song, settings: PracticeSettings, meta: Partial<State>) => {
+        // Any song change ends a running practice session (loadExercise starts a new one).
+        void sessionTracker.finish();
         const c = getController();
         c.load(song);
         applySettingsToController(settings);
@@ -321,7 +324,7 @@ export const useProjectStore = create<ProjectStore>()(
           if (!track) return;
           editSong(withTrack(get().song, setEventPositions(track, noteIds, notes)), "note position");
         },
-        loadExercise(song) {
+        loadExercise(song, practice) {
           const s = get();
           // Keep the original project (only the first time, so chained exercises return home).
           const back =
@@ -343,10 +346,13 @@ export const useProjectStore = create<ProjectStore>()(
             dirty: false,
             exerciseReturn: back,
           });
+          if (practice) sessionTracker.start(practice);
+          else void sessionTracker.finish();
         },
         returnFromExercise() {
           const back = get().exerciseReturn;
           if (!back) return;
+          void sessionTracker.finish();
           loadSong(back.song, back.settings, {
             projectId: back.projectId,
             projectName: back.projectName,

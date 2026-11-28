@@ -47,6 +47,8 @@ export interface VoicingQuery {
   fretCount: number;
   /** Max voicings returned. */
   limit?: number;
+  /** Keep voicings that are a fuller voicing with strings left out (e.g. triads for sweeps). */
+  keepPartials?: boolean;
 }
 
 const WINDOW = 4;
@@ -93,7 +95,7 @@ export function findChordVoicings(q: VoicingQuery): ChordVoicing[] {
   }
 
   const all = [...seen.values()].sort((a, b) => a.difficulty - b.difficulty || a.position - b.position);
-  return dropPartials(all).slice(0, q.limit ?? 48);
+  return (q.keepPartials ? all : dropPartials(all)).slice(0, q.limit ?? 48);
 }
 
 function evaluate(

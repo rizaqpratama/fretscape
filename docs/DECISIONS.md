@@ -162,3 +162,31 @@ and loads it like any import, with metronome and count-in on. The current projec
 snapshotted (song, settings, unsaved flag, undo) and a banner returns to it. Loading any other
 song clears the snapshot. Reusing the song model means loops, speed, tab sync and saving work
 for exercises with no extra code; this is the foundation for the exercise generator.
+
+## D23 — Tempo progression lives in the song's tempo map
+"Automatic BPM progression" is written into the generated song: the exercise cycle is repeated
+at each tempo (start, start + step, …, target), every round starting on a new bar with its own
+tempo event. Nothing ramps at runtime, so the single-clock transport, tab, seek and loops work
+unchanged, and the tab shows exactly where each tempo step happens.
+**Trade-off:** progression is fixed when the exercise is generated; it cannot react to how well
+the player is doing (that needs Phase 3 audio feedback). Looping one round is still possible
+(the normal measure loop), at its own tempo.
+
+## D24 — Technique exercises reuse the engines
+Seven types × three levels. Patterns are small pure functions; sweeps take real minor voicings
+from the chord-voicing finder (with a `keepPartials` option, since the chord library's partial
+pruning hides the small triads sweeps need), 3-notes-per-string runs come from the scale
+machinery, and fingers come from the pattern (chromatic / spider) or the fingering optimizer.
+Legato notes carry real hammer-on / pull-off techniques and only the first note per string has
+a picking direction; sweeps are all down-strokes ascending, up-strokes descending.
+Known limit: transitions between string-skipping units are adjacent strings (inherent in how
+these units walk across the neck); skipping is enforced within each unit.
+
+## D25 — Practice log in IndexedDB (database v2)
+Sessions with generated exercises (and scale runs) record time spent playing and the highest
+effective tempo reached (tempo × speed at the playhead), measured by a read-only tracker; it
+never schedules audio. Sessions under 5 s are ignored. Stored in a new `practice` object store;
+the database upgrade is incremental (`oldVersion` checks) and tested against a real v1 database
+so saved projects survive. "Continue from N bpm" regenerates the same exercise starting at the
+highest tempo played. The UI says "highest tempo played", never "mastered": without audio input
+the app cannot judge accuracy.

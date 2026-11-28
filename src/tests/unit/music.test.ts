@@ -156,3 +156,16 @@ describe("demo song", () => {
     for (const t of ["hammer-on", "pull-off", "slide"]) expect(types.has(t as never)).toBe(true);
   });
 });
+
+describe("fretscript modifiers (regression)", () => {
+  it("reads pm as palm mute, not a pull-off", () => {
+    const song = compileFretscript({
+      id: "pm",
+      title: "PM",
+      tempo: [{ measure: 0, bpm: 120 }],
+      tracks: [{ id: "g", name: "G", tuning: STANDARD_TUNING, measures: [":4 6/0pm 6/0pm 6/3b2 6/5*"] }],
+    });
+    const t = song.tracks[0]!.notes.map((n) => n.techniques.map((x) => x.type));
+    expect(t).toEqual([["palm-mute"], ["palm-mute"], ["bend"], ["harmonic"]]);
+  });
+});

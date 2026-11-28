@@ -63,7 +63,8 @@ export function TransportBar() {
       const beat = Math.floor((pos.tick - m.startTick) / beatTicks) + 1;
       const bpm = tl.tempoMap.bpmAtTick(pos.tick);
       if (timeRef.current) timeRef.current.textContent = `${formatTime(pos.time)} / ${formatTime(tl.duration)}`;
-      if (posRef.current) posRef.current.textContent = `${m.index + 1}.${Math.min(beat, m.numerator)}`;
+      if (posRef.current)
+        posRef.current.textContent = `${m.written + 1}.${Math.min(beat, m.numerator)}${m.pass > 1 ? ` (×${m.pass})` : ""}`;
       if (bpmRef.current)
         bpmRef.current.textContent =
           c.speed === 1 ? `${Math.round(bpm)}` : `${Math.round(bpm * c.speed)} (${Math.round(bpm)})`;

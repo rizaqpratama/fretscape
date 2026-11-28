@@ -15,6 +15,7 @@
  *   >   legato slide into the next note on the same string
  *   >>  shift slide (target is re-picked)
  *   ~   vibrato        pm  palm mute        x   dead note
+ *   bN  bend up N semitones (b1 = half, b2 = full)        *   natural harmonic
  *   !   accent         ^   downstroke       v   upstroke
  *   @N  fretting finger (0 thumb … 4 pinky)
  */
@@ -58,8 +59,9 @@ export class FretscriptError extends Error {
 }
 
 const DURATION_RE = /^:(1|2|4|8|16|32)(\.?)(t?)$/;
-const NOTE_RE = /^(\d{1,2})\/(\d{1,2})((?:>>|>|h|p|~|pm|x|!|\^|v|@\d)*)$/;
-const MOD_RE = />>|>|h|p|~|pm|x|!|\^|v|@\d/g;
+// Longer tokens first: with "p" before "pm", a palm mute was read as a pull-off.
+const NOTE_RE = /^(\d{1,2})\/(\d{1,2})((?:>>|>|pm|h|p|~|x|!|\^|v|@\d|b\d|\*)*)$/;
+const MOD_RE = />>|>|pm|h|p|~|x|!|\^|v|@\d|b\d|\*/g;
 
 interface ParsedNote {
   tabString: number;
@@ -187,8 +189,12 @@ function compileTrack(def: FretscriptTrack, measures: Song["measures"], ppq: num
             case "v":
               pickingDirection = "up";
               break;
+            case "*":
+              techniques.push({ type: "harmonic", kind: "natural" });
+              break;
             default:
-              finger = Number(mod.slice(1));
+              if (mod.startsWith("b")) techniques.push({ type: "bend", semitones: Number(mod.slice(1)) });
+              else finger = Number(mod.slice(1));
           }
         }
         const prev = lastOnString.get(string);

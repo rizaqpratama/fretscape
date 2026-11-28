@@ -21,6 +21,10 @@ export interface MeasureBox {
   numerator: number;
   denominator: number;
   showSignature: boolean;
+  repeatStart: boolean;
+  /** Total passes on a closing repeat bar (0 = not a closing bar). */
+  repeatCount: number;
+  alternateEndings: number;
 }
 
 export interface TabLayout {
@@ -100,6 +104,9 @@ export function layoutTab(song: Song, track: Track, width: number): TabLayout {
         numerator: m.numerator,
         denominator: m.denominator,
         showSignature: sig !== prevSig,
+        repeatStart: !!m.repeatStart,
+        repeatCount: m.repeatCount ?? 0,
+        alternateEndings: m.alternateEndings ?? 0,
       };
       prevSig = sig;
       boxes.push(box);

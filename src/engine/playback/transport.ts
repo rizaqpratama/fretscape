@@ -21,6 +21,9 @@ export interface ScheduledNote {
   /** Clock time the sound should be released. */
   releaseAt: number;
   glide?: { startAt: number; endAt: number; toMidi: number };
+  bend?: { startAt: number; peakAt: number; semitones: number };
+  /** Rate stays in real time (a vibrato does not slow down with the song). */
+  vibrato?: { startAt: number; endAt: number; depth: number; rateHz: number };
 }
 
 export interface TransportSink {
@@ -327,6 +330,22 @@ export class Transport {
           endAt: this.rawToClock(n.audio.glide.end + offset),
           toMidi: n.audio.glide.toMidi,
         };
+      }
+      const b = n.audio.bend;
+      if (b && b.peak <= loopEnd + EPS) {
+        sched.bend = { startAt: this.rawToClock(b.start + offset), peakAt: this.rawToClock(b.peak + offset), semitones: b.semitones };
+      }
+      const v = n.audio.vibrato;
+      if (v) {
+        const endSong = Math.min(v.end, loopEnd);
+        if (endSong > v.start) {
+          sched.vibrato = {
+            startAt: this.rawToClock(v.start + offset),
+            endAt: this.rawToClock(endSong + offset),
+            depth: v.depth,
+            rateHz: v.rateHz,
+          };
+        }
       }
       this.sink.scheduleNote(sched);
     }

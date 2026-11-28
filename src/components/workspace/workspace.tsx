@@ -14,6 +14,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tip, TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useExplorerStore } from "@/stores/explorer-store";
+import { firstPerformance } from "@/engine/playback/timeline";
+import { importStats } from "@/features/import/import-client";
 import { getController } from "@/stores/player";
 import { useProjectStore, type ViewMode } from "@/stores/project-store";
 import { Sidebar } from "./sidebar";
@@ -37,6 +39,7 @@ declare global {
       stats(): { scheduledNotes: number; scheduledClicks: number; audio: boolean };
       measureStart(index: number): number;
       notes(trackId: string): { id: string; string: number; fret: number; midi: number; finger?: number }[];
+      importPath(): "none" | "worker" | "main";
     };
   }
 }
@@ -103,7 +106,11 @@ function installDebugHandle() {
       return { ...c.engine.stats, audio: c.engine.available };
     },
     measureStart(index) {
-      return getController().currentTimeline.measures[index]?.start ?? NaN;
+      // Written measure → its first performance.
+      return firstPerformance(getController().currentTimeline, index)?.start ?? NaN;
+    },
+    importPath() {
+      return importStats.last;
     },
     notes(trackId) {
       const t = useProjectStore.getState().song.tracks.find((x) => x.id === trackId);

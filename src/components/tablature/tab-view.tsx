@@ -4,11 +4,12 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import { midiToName } from "@/engine/music/pitch";
 import type { NoteEvent, Song, Track } from "@/engine/music/schema";
 import type { NoteWindow } from "@/engine/playback/note-index";
+import { toWrittenTick } from "@/engine/playback/timeline";
 import { techniqueSymbol } from "@/engine/techniques/registry";
 import { getController } from "@/stores/player";
 import { useProjectStore } from "@/stores/project-store";
 import { NoteAlternatives } from "./note-alternatives";
-import { boxAtTick, layoutTab, TAB, tickToX, type TabLayout } from "./tab-layout";
+import { boxAtTick, layoutTab, TAB, tickToX, type MeasureBox, type TabLayout } from "./tab-layout";
 
 /** Proportional-time SVG tablature with an imperatively driven cursor. */
 export function TabView() {
@@ -75,8 +76,10 @@ export function TabView() {
     const frame = () => {
       const c = getController();
       const pos = c.visualPosition();
-      const box = boxAtTick(layout, pos.tick);
-      const x = tickToX(box, pos.tick);
+      // The tab is written music: map the performed position (repeats expanded) back to it.
+      const tick = toWrittenTick(c.currentTimeline, pos.tick);
+      const box = boxAtTick(layout, tick);
+      const x = tickToX(box, tick);
       cursor.style.transform = `translate(${x}px, ${box.y + TAB.rowTop - 10}px)`;
       cursor.style.height = `${layout.staffHeight + 20}px`;
       cursor.dataset.measure = String(box.index);
@@ -92,7 +95,7 @@ export function TabView() {
       const next = new Set<string>();
       if (idx) {
         idx.query(pos.time, 0, win);
-        for (const n of win.active) next.add(n.id);
+        for (const n of win.active) next.add(n.sourceId);
       }
       for (const id of lit) if (!next.has(id)) elements.get(id)?.classList.remove("is-active");
       for (const id of next) if (!lit.has(id)) elements.get(id)?.classList.add("is-active");
@@ -185,6 +188,52 @@ function MeasureBackgrounds({
   );
 }
 
+/** Repeat barlines (thick + thin + dots), "×N", and "1." / "2." ending brackets. */
+function RepeatMarks({ m, top, height }: { m: MeasureBox; top: number; height: number }) {
+  const dotsY = [top + height * 0.38, top + height * 0.62];
+  const endings = [0, 1, 2, 3, 4, 5, 6, 7].filter((k) => m.alternateEndings & (1 << k)).map((k) => k + 1);
+  return (
+    <g data-testid={m.repeatStart || m.repeatCount || endings.length ? `repeat-${m.index + 1}` : undefined}>
+      {m.repeatStart && (
+        <>
+          <rect x={m.x} y={top} width={3} height={height} fill="var(--foreground)" />
+          <line x1={m.x + 5} x2={m.x + 5} y1={top} y2={top + height} stroke="var(--foreground)" />
+          {dotsY.map((y) => (
+            <circle key={y} cx={m.x + 9} cy={y} r={1.8} fill="var(--foreground)" />
+          ))}
+        </>
+      )}
+      {m.repeatCount > 0 && (
+        <>
+          <rect x={m.x + m.width - 3} y={top} width={3} height={height} fill="var(--foreground)" />
+          <line x1={m.x + m.width - 5} x2={m.x + m.width - 5} y1={top} y2={top + height} stroke="var(--foreground)" />
+          {dotsY.map((y) => (
+            <circle key={y} cx={m.x + m.width - 9} cy={y} r={1.8} fill="var(--foreground)" />
+          ))}
+          {m.repeatCount > 2 && (
+            <text x={m.x + m.width - 4} y={top - 4} textAnchor="end" fontSize={10} fill="var(--foreground)">
+              ×{m.repeatCount}
+            </text>
+          )}
+        </>
+      )}
+      {endings.length > 0 && (
+        <>
+          <path
+            d={`M ${m.x + 2} ${top - 6} V ${top - 16} H ${m.x + m.width - 4}`}
+            fill="none"
+            stroke="var(--accent-2)"
+            strokeWidth={1.2}
+          />
+          <text x={m.x + 6} y={top - 8} fontSize={9} fill="var(--accent-2)">
+            {endings.join(".")}.
+          </text>
+        </>
+      )}
+    </g>
+  );
+}
+
 const TabStaff = memo(function TabStaff({ layout, song, track }: { layout: TabLayout; song: Song; track: Track }) {
   const { lineGap, rowTop } = TAB;
   const tuningNames = track.tuning.map((m) => midiToName(m, { octave: false }));
@@ -257,6 +306,7 @@ const TabStaff = memo(function TabStaff({ layout, song, track }: { layout: TabLa
             ))}
             <line x1={m.x} x2={m.x} y1={top} y2={top + layout.staffHeight} stroke="#6b707a" />
             <line x1={m.x + m.width} x2={m.x + m.width} y1={top} y2={top + layout.staffHeight} stroke="#6b707a" />
+            <RepeatMarks m={m} top={top} height={layout.staffHeight} />
             <text x={m.x + 3} y={m.y + 14} fontSize={10} fill="var(--muted)">
               {m.index + 1}
               {m.showSignature ? `  ${m.numerator}/${m.denominator}` : ""}

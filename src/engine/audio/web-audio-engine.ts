@@ -77,10 +77,11 @@ export class WebAudioGuitarEngine implements AudioEngine {
     }
   }
 
-  scheduleNote({ note, startAt, releaseAt, glide }: ScheduledNote): void {
+  scheduleNote({ note, startAt, releaseAt, glide, bend, vibrato }: ScheduledNote): void {
     const ctx = this.ctx;
     if (!ctx) return;
-    const buffer = this.buffers.get(note.midi) ?? this.render(note.midi);
+    const pitch = note.audio.soundingMidi ?? note.midi;
+    const buffer = this.buffers.get(pitch) ?? this.render(pitch);
     const bus = this.busFor(note.trackId);
     const src = ctx.createBufferSource();
     src.buffer = buffer;
@@ -100,10 +101,34 @@ export class WebAudioGuitarEngine implements AudioEngine {
     if (note.audio.damped) release = Math.min(release, t0 + 0.18);
     gain.gain.setTargetAtTime(0, release, 0.035);
 
+    // Pitch automation, in time order and never overlapping: bend → vibrato → slide glide.
+    const rate = src.playbackRate;
+    let base = 1;
+    if (bend && bend.peakAt > bend.startAt) {
+      base = Math.pow(2, bend.semitones / 12);
+      rate.setValueAtTime(1, Math.max(bend.startAt, t0));
+      rate.linearRampToValueAtTime(base, Math.max(bend.peakAt, t0 + 0.01));
+    }
+    if (vibrato && vibrato.endAt - vibrato.startAt > 0.05) {
+      const from = Math.max(vibrato.startAt, t0 + 0.02, bend ? bend.peakAt + 0.005 : 0);
+      const dur = vibrato.endAt - from;
+      if (dur > 0.05) {
+        const points = Math.max(8, Math.ceil(dur * vibrato.rateHz * 16));
+        const curve = new Float32Array(points);
+        for (let i = 0; i < points; i++) {
+          const t = (i / (points - 1)) * dur;
+          // Ease in over the first 150 ms so the vibrato does not start abruptly.
+          const ease = Math.min(1, t / 0.15);
+          curve[i] = base * Math.pow(2, (vibrato.depth * ease * Math.sin(2 * Math.PI * vibrato.rateHz * t)) / 12);
+        }
+        rate.setValueCurveAtTime(curve, from, dur);
+      }
+    }
     if (glide && glide.endAt > glide.startAt) {
-      const ratio = Math.pow(2, (glide.toMidi - note.midi) / 12);
-      src.playbackRate.setValueAtTime(1, Math.max(glide.startAt, t0));
-      src.playbackRate.exponentialRampToValueAtTime(ratio, Math.max(glide.endAt, t0 + 0.01));
+      const ratio = base * Math.pow(2, (glide.toMidi - note.midi) / 12);
+      const from = Math.max(glide.startAt, t0, vibrato ? vibrato.endAt + 0.005 : 0);
+      rate.setValueAtTime(base, from);
+      rate.exponentialRampToValueAtTime(ratio, Math.max(glide.endAt, from + 0.01));
     }
     src.start(t0);
     src.stop(release + 0.3);

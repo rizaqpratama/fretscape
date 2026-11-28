@@ -30,7 +30,7 @@ which makes cursor sync trivial and exact.
 **Trade-off:** no standard notation and no rhythm stems in Phase 1. Revisit if users
 need notation: alphaTab rendering can be added as an optional "score view".
 
-## D5 — alphaTab parsing on the main thread (for now)
+## D5 — alphaTab parsing on the main thread (for now) — superseded by D29
 alphaTab's main bundle auto-detects worker environments for its own render worker, so
 running it inside our worker needs care. Typical GP files parse in < 100 ms. The parser
 is loaded via dynamic `import()` so it is not in the initial bundle.
@@ -47,7 +47,7 @@ never need to know about the capo.
 Matches tab (top line = high e) and alphaTex. alphaTab internally uses 1 = lowest; the
 importer converts.
 
-## D8 — Repeats are not expanded in Phase 1
+## D8 — Repeats are not expanded in Phase 1 — superseded by D26
 Repeat markers are preserved in `Measure`, but playback is linear. The importer reports a
 warning when a file contains repeats. Expansion belongs in `compileTimeline` later.
 
@@ -190,3 +190,48 @@ the database upgrade is incremental (`oldVersion` checks) and tested against a r
 so saved projects survive. "Continue from N bpm" regenerates the same exercise starting at the
 highest tempo played. The UI says "highest tempo played", never "mastered": without audio input
 the app cannot judge accuracy.
+
+## D26 — Repeats: written song, performed timeline
+The `Song` stays as written (the tab shows each bar once, with repeat signs and "1." / "2."
+brackets). `compileTimeline` expands repeats and alternate endings (`playbackOrder`) into a
+performance timeline: measures carry `written` and `pass`, notes are copied per pass (pass 1
+keeps the written id, later passes get `#2`, `#3` and a `sourceId`), and tempo is re-mapped per
+pass. Everything time-based (transport, fretboard, timeline strip, metronome, count-in) runs on
+performance time; the tab maps back with `toWrittenTick`, the bar counter shows `2.1 (×2)`.
+"Go to bar N" and loops use written bars, resolved to their first performance
+(`firstPerformance`, `performanceRange`); prev/next step through the performance.
+Songs without repeats compile to exactly the same timeline as before (tested).
+**Trade-offs:** D.C./D.S./Coda/Fine and nested repeats are not followed (the importer warns);
+looping a range inside a repeat loops its first pass.
+
+## D27 — Technique visuals and approximate audio
+Bend: the marker moves across the string (treble strings toward the bass side, bass strings
+away), pitch ramps to the bent pitch. Vibrato: real-time lateral wobble and a pitch-modulation
+curve (rate in real time, not slowed with the song). Harmonics: diamond marker over the fret
+wire, sounding pitch from the node (12th = octave, 7th/19th = octave + 5th, 5th = 2 octaves…;
+artificial/tapped = octave above the fretted note). Palm mute: translucent hand-edge at the
+bridge while muted notes sound. Dead notes: grey ×. Pitch automation is ordered and never
+overlaps (bend → vibrato → slide glide), because overlapping Web Audio automation throws; an e2e
+test plays all of them together and asserts no page errors.
+**Trade-off:** audio is approximate (synthesized string). Registry levels updated accordingly.
+Found on the way: in fretscript, `p` was matched before `pm`, so palm mutes were read as
+pull-offs; fixed with a regression test.
+
+## D28 — ASCII tab import
+Systems are runs of 4–8 lines that are at least 30 % dashes; labels give the tuning (octave
+inferred against standard guitar/bass ranges); barlines are columns where every string has "|";
+very wide bars are split at columns that are dashes on every string (never inside a note).
+Rhythm does not exist in ASCII tab: a bar's width is rounded to a multiple of 4 columns and one
+column = one grid step, so evenly spaced notes stay even; the import always says timing is
+estimated. Unknown characters (PM, let ring) are ignored with a warning instead of dropping the
+line, since losing one line would misread every string's tuning (a bug found in a screenshot).
+
+## D29 — Parsing in a Web Worker (alphaTab `core` entry)
+Guitar Pro / MusicXML (alphaTab), MIDI (with the fingering optimizer) and ASCII tab are parsed in
+`workers/import.worker.ts`; bytes are transferred, the result is a plain `Song`. alphaTab is
+imported from `@coderline/alphatab/core`: the main entry calls `Environment.initializeWorker()`
+when it detects a worker and would take over the worker's messages. If the worker cannot start
+or crashes, imports fall back to the main thread (`features/import/import-client.ts`); the debug
+handle reports which path ran and an e2e test asserts the worker is used.
+Licensing note: alphaTab's attribution requirement applies to scores *rendered* by alphaTab;
+Fretscape only uses its parser (its own SVG tab renderer, D4).

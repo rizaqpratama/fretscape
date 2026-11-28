@@ -15,7 +15,11 @@ Read `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before changing engine code.
   ties are merged at import.
 - **Fingering never moves locked notes** (explicit tab in fingers-only mode; hammer-on/pull-off/slide
   notes always). Keep `src/parsers/midi/smf.ts` free of path aliases and parameter properties:
-  `scripts/make-fixtures.mjs` imports it with Node type stripping.
+  `scripts/make-fixtures.mjs` imports it with Node type stripping. Parsing runs in
+  `workers/import.worker.ts`; import alphaTab from `@coderline/alphatab/core` only.
+- **Written vs performed time.** `Song` is written music; `Timeline` is performed (repeats
+  expanded). Anything time-based uses performance ticks/seconds; the tab converts with
+  `toWrittenTick`; bar numbers shown to users and stored loops are written bars.
 - **Parsers only produce `Song`s.** Nothing downstream may depend on alphaTab types.
 - **Per-frame work is imperative.** `useFrame`/`requestAnimationFrame` mutate refs and Three.js
   objects; do not set React state per frame. Hold mutable scene objects in refs (React Compiler lint).

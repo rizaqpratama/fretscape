@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { measureAtTime } from "@/engine/playback/timeline";
+import { measureAtTime, performanceRange } from "@/engine/playback/timeline";
 import { getController } from "@/stores/player";
 import { useProjectStore } from "@/stores/project-store";
 
@@ -35,6 +35,7 @@ export function TimelineStrip() {
     return Math.min(duration, Math.max(0, ((clientX - r.left) / r.width) * duration));
   };
 
+  // Drag in performance measures; loops are stored as written measures.
   const onPointerDown = (e: React.PointerEvent) => {
     (e.target as Element).setPointerCapture?.(e.pointerId);
     const m = measureAtTime(timeline, timeAt(e.clientX)).index;
@@ -48,15 +49,20 @@ export function TimelineStrip() {
   const onPointerUp = (e: React.PointerEvent) => {
     if (!drag) return;
     if (drag.from === drag.to) getController().seek(timeAt(e.clientX));
-    else setLoopRange(Math.min(drag.from, drag.to), Math.max(drag.from, drag.to));
+    else {
+      const a = timeline.measures[Math.min(drag.from, drag.to)]!.written;
+      const b = timeline.measures[Math.max(drag.from, drag.to)]!.written;
+      setLoopRange(Math.min(a, b), Math.max(a, b));
+    }
     setDrag(null);
   };
 
   const pct = (t: number) => `${(t / Math.max(0.001, duration)) * 100}%`;
+  const looped = loop ? performanceRange(timeline, loop.startMeasure, loop.endMeasure) : null;
   const region = drag
     ? { a: Math.min(drag.from, drag.to), b: Math.max(drag.from, drag.to) }
-    : loop
-      ? { a: loop.startMeasure, b: loop.endMeasure }
+    : looped
+      ? { a: looped.first.index, b: looped.last.index }
       : null;
   const step = Math.max(1, Math.ceil(timeline.measures.length / 24));
 
@@ -78,7 +84,10 @@ export function TimelineStrip() {
             style={{ left: pct(m.start), width: pct(m.end - m.start) }}
           >
             {m.index % step === 0 && (
-              <span className="absolute left-1 top-0.5 text-[9px] leading-none text-muted">{m.index + 1}</span>
+              <span className="absolute left-1 top-0.5 text-[9px] leading-none text-muted">
+                {m.written + 1}
+                {m.pass > 1 ? `′` : ""}
+              </span>
             )}
           </div>
         ))}

@@ -83,6 +83,8 @@ interface StringState {
 interface Marker {
   group: THREE.Group;
   ball: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
+  /** Harmonic marker (shown instead of the ball). */
+  diamond: THREE.Mesh<THREE.OctahedronGeometry, THREE.MeshStandardMaterial>;
   ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   label: THREE.Sprite;
   labelKey: string;
@@ -160,9 +162,14 @@ export function LiveLayer(props: LiveLayerProps) {
         label.renderOrder = 10;
         label.scale.set(0.2, 0.1, 1);
         label.position.y = 0.13;
-        group.add(ball, ring, label);
+        const diamond = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.065, 0),
+          new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 0.9, roughness: 0.2 }),
+        );
+        diamond.visible = false;
+        group.add(ball, ring, label, diamond);
         group.visible = false;
-        return { group, ball, ring, label, labelKey: "" };
+        return { group, ball, ring, label, diamond, labelKey: "" };
       });
     return { active: make(ACTIVE_POOL, false), upcoming: make(UPCOMING_POOL, true) };
   }, []);
@@ -172,6 +179,8 @@ export function LiveLayer(props: LiveLayerProps) {
       for (const m of [...pools.active, ...pools.upcoming]) {
         m.ball.geometry.dispose();
         m.ball.material.dispose();
+        m.diamond.geometry.dispose();
+        m.diamond.material.dispose();
         m.ring.geometry.dispose();
         m.ring.material.dispose();
         m.label.material.dispose();
@@ -180,20 +189,41 @@ export function LiveLayer(props: LiveLayerProps) {
     [pools],
   );
 
+  // Palm-mute indicator: the edge of the picking hand resting on the strings near the bridge.
+  const palm = useMemo(() => {
+    const width = stringOffset(stringCount - 1, stringCount, L, L) - stringOffset(0, stringCount, L, L) + 0.12;
+    const mesh = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.035, width, 4, 12),
+      new THREE.MeshStandardMaterial({ color: "#d9a58a", transparent: true, opacity: 0, roughness: 0.7, depthWrite: false }),
+    );
+    mesh.rotation.x = Math.PI / 2;
+    mesh.position.set(L - 0.18, stringHeight(L, L) + 0.03, 0);
+    mesh.visible = false;
+    return mesh;
+  }, [stringCount, L]);
+  useEffect(
+    () => () => {
+      palm.geometry.dispose();
+      palm.material.dispose();
+    },
+    [palm],
+  );
+
   const windowRef = useRef<NoteWindow>({ active: [], upcoming: [] });
   // Three.js objects are mutated every frame; hold them in refs so that is explicit.
-  const sceneRef = useRef({ strings, pools });
+  const sceneRef = useRef({ strings, pools, palm });
   useEffect(() => {
-    sceneRef.current = { strings, pools };
-  }, [strings, pools]);
+    sceneRef.current = { strings, pools, palm };
+  }, [strings, pools, palm]);
 
   useFrame(() => {
-    const { strings, pools } = sceneRef.current;
+    const { strings, pools, palm } = sceneRef.current;
     const p = propsRef.current;
     const c = getController();
     c.pump();
     const explorer = useExplorerStore.getState();
     if (explorer.overlay) {
+      palm.visible = false;
       renderOverlay(explorer.overlay, explorer.labels, strings, pools, stringCount, L, c.engine.now(), c.lastPreviewAt, p.stringVibration);
       return;
     }
@@ -248,8 +278,16 @@ export function LiveLayer(props: LiveLayerProps) {
       }
       markers.push(n.id);
       placeMarker(m, n, slideFret(n, t), stringCount, L, 0);
-      const color = stringColor(n.string);
-      m.ball.visible = true;
+      const fx = expression(n, t, speed, stringCount);
+      m.group.position.z += fx.dz;
+      if (fx.harmonic && n.fret > 0) m.group.position.x = fretDistance(L, n.fret); // touched over the fret wire
+      const dead = n.techniques.some((x) => x.type === "dead-note");
+      const color = dead ? "#8c9099" : stringColor(n.string);
+      m.ball.visible = !fx.harmonic;
+      m.diamond.visible = fx.harmonic;
+      m.diamond.rotation.y = clockT * 2;
+      m.diamond.material.color.set(color);
+      m.diamond.material.emissive.set(color);
       m.label.visible = true;
       m.ball.material.color.set(color);
       m.ball.material.emissive.set(color);
@@ -261,6 +299,12 @@ export function LiveLayer(props: LiveLayerProps) {
       setLabel(m, labelFor(n, p.labelMode, p.track), "#ffffff", null);
       m.group.visible = true;
     });
+
+    // palm mute: fade the hand edge in while palm-muted notes sound
+    const muted = win.active.some((n) => n.techniques.some((x) => x.type === "palm-mute"));
+    const pm = palm.material;
+    pm.opacity += ((muted ? 0.55 : 0) - pm.opacity) * 0.35;
+    palm.visible = pm.opacity > 0.02;
 
     // upcoming markers
     pools.upcoming.forEach((m, k) => {
@@ -309,6 +353,7 @@ export function LiveLayer(props: LiveLayerProps) {
       {pools.active.map((m, i) => (
         <primitive key={`a${i}`} object={m.group} />
       ))}
+      <primitive object={palm} />
       {pools.upcoming.map((m, i) => (
         <primitive key={`u${i}`} object={m.group} />
       ))}
@@ -362,6 +407,8 @@ function renderOverlay(
     m.ball.material.color.set(color);
     m.ball.material.emissive.set(color);
     m.ball.scale.setScalar(n.root ? 1.25 : 1);
+    m.ball.visible = true;
+    m.diamond.visible = false;
     m.ring.visible = n.root || n.fret === 0;
     m.ring.material.color.set(n.root ? "#f2a33a" : color);
     m.ring.material.opacity = 0.95;
@@ -434,7 +481,26 @@ function slideFret(n: TimelineNote, t: number): number {
   return n.fret + (slide.toFret - n.fret) * k;
 }
 
+/** Lateral marker offset (bends, vibrato) and harmonic flag for an active note at song time t. */
+function expression(n: TimelineNote, t: number, speed: number, stringCount: number): { dz: number; harmonic: boolean } {
+  // Bends push treble strings toward the bass side and pull bass strings the other way.
+  const dir = n.string < stringCount / 2 ? 1 : -1;
+  let dz = 0;
+  const b = n.audio.bend;
+  if (b) {
+    const k = Math.min(1, Math.max(0, (t - b.start) / Math.max(0.001, b.peak - b.start)));
+    dz += dir * 0.035 * b.semitones * k;
+  }
+  const v = n.audio.vibrato;
+  if (v && t >= v.start && t < v.end) {
+    const real = (t - v.start) / speed; // vibrato speed is real time
+    dz += dir * 0.012 * (v.depth / 0.25) * Math.min(1, real / 0.15) * Math.sin(2 * Math.PI * v.rateHz * real);
+  }
+  return { dz, harmonic: n.techniques.some((x) => x.type === "harmonic") };
+}
+
 function labelFor(n: TimelineNote, mode: LabelMode, track: Track): string {
+  if (n.techniques.some((t) => t.type === "dead-note")) return "×";
   const sym = n.techniques
     .filter((t) => t.type === "hammer-on" || t.type === "pull-off" || t.type === "slide")
     .map(techniqueSymbol)

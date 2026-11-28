@@ -29,6 +29,13 @@ const fixtures = {
 \\tuning (e4 b3 g3 d3 a2 e2)
 \\capo 2
 :2 0.1 -.1 | :4 2.3 2.3{pm} 0.4{x} 5.2{v}`,
+  // Repeat with first and second endings: performance order is bars 1 2 3 2 4 5.
+  "fixture-repeats.gp": `\\title "Fixture Repeats"
+\\tempo 120
+\\track "Guitar"
+\\staff {tabs}
+\\tuning (e4 b3 g3 d3 a2 e2)
+:1 0.6 | \\ro :1 1.6 | \\ae (1) \\rc 2 :1 2.6 | \\ae (2) :1 3.6 | :1 4.6`,
 };
 
 for (const [name, tex] of Object.entries(fixtures)) {

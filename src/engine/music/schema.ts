@@ -86,6 +86,8 @@ export const MeasureSchema = z.object({
   repeatStart: z.boolean().optional(),
   /** >0 on a measure that closes a repeat: total play count. */
   repeatCount: z.number().int().min(0).optional(),
+  /** Alternate ending bitmask: bit k set = played on pass k + 1 ("1.", "2." brackets). */
+  alternateEndings: z.number().int().min(0).optional(),
   marker: z.string().optional(),
 });
 export type Measure = z.infer<typeof MeasureSchema>;
@@ -105,7 +107,7 @@ export const TrackSchema = z.object({
 export type Track = z.infer<typeof TrackSchema>;
 
 export const SongSourceSchema = z.object({
-  format: z.enum(["demo", "guitar-pro", "musicxml", "midi", "fretscape-json", "generated"]),
+  format: z.enum(["demo", "guitar-pro", "musicxml", "midi", "ascii-tab", "fretscape-json", "generated"]),
   fileName: z.string().optional(),
 });
 

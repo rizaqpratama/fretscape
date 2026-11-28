@@ -10,7 +10,9 @@ export const MUSICXML_EXTENSIONS = [".xml", ".musicxml", ".mxl"] as const;
  * it is not part of the initial bundle.
  */
 export async function parseScoreBytes(bytes: Uint8Array, fileName?: string): Promise<ImportResult> {
-  const alphaTab = await import("@coderline/alphatab");
+  // The "core" entry has no start-up side effects. The main entry auto-initialises alphaTab's
+  // own worker protocol when it detects a worker, which would hijack our import worker.
+  const alphaTab = await import("@coderline/alphatab/core");
   const settings = new alphaTab.Settings();
   let score;
   try {

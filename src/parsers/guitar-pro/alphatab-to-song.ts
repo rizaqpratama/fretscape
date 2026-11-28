@@ -47,7 +47,7 @@ export function scoreToSong(score: Score, fileName?: string): ImportResult {
   const measures: Measure[] = [];
   const timeSignatures: TimeSignatureEvent[] = [];
   const tempoMap: TempoEvent[] = [{ tick: 0, bpm: score.tempo > 0 ? score.tempo : 120 }];
-  let hasRepeats = false;
+  let hasDirections = false;
 
   for (const mb of score.masterBars) {
     const durationTicks = Math.max(1, mb.calculateDuration());
@@ -60,8 +60,9 @@ export function scoreToSong(score: Score, fileName?: string): ImportResult {
     };
     if (mb.isRepeatStart) m.repeatStart = true;
     if (mb.repeatCount > 0) m.repeatCount = mb.repeatCount;
+    if (mb.alternateEndings) m.alternateEndings = mb.alternateEndings;
     if (mb.section?.text) m.marker = mb.section.text;
-    if (mb.isRepeatStart || mb.repeatCount > 0 || mb.alternateEndings) hasRepeats = true;
+    if (mb.directions && mb.directions.size > 0) hasDirections = true;
     measures.push(m);
 
     const prev = timeSignatures[timeSignatures.length - 1];
@@ -80,8 +81,10 @@ export function scoreToSong(score: Score, fileName?: string): ImportResult {
     }
   }
   if (measures.length === 0) throw new Error("The file contains no measures.");
-  if (hasRepeats) {
-    warnings.push("This file contains repeats or alternate endings; Fretscape currently plays every measure once, in order.");
+  if (hasDirections) {
+    warnings.push(
+      "This file uses D.C./D.S./Coda/Fine directions, which Fretscape does not follow yet: those jumps are not played. Repeat signs and endings are.",
+    );
   }
 
   // ── tracks ──────────────────────────────────────────────────────────────────

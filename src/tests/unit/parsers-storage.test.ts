@@ -81,6 +81,22 @@ describe("Guitar Pro import (alphaTab → Song)", () => {
     expect(tl.duration).toBeCloseTo(2 * 2.4 + (4 * 60) / 140 + (3 * 60) / 140);
   });
 
+  it("imports repeats and alternate endings and plays them in performance order", async () => {
+    const { song, warnings } = await parseScoreBytes(fixture("fixture-repeats.gp"));
+    expect(warnings).toEqual([]);
+    expect(song.measures.map((m) => [!!m.repeatStart, m.repeatCount ?? 0, m.alternateEndings ?? 0])).toEqual([
+      [false, 0, 0],
+      [true, 0, 0],
+      [false, 2, 1],
+      [false, 0, 2],
+      [false, 0, 0],
+    ]);
+    const tl = compileTimeline(song);
+    expect(tl.measures.map((m) => m.written)).toEqual([0, 1, 2, 1, 3, 4]);
+    expect(tl.byTrack.get(song.tracks[0]!.id)!.map((n) => n.fret)).toEqual([0, 1, 2, 1, 3, 4]);
+    expect(tl.duration).toBeCloseTo(12);
+  });
+
   it("rejects garbage with a readable error", async () => {
     await expect(parseScoreBytes(new Uint8Array([1, 2, 3, 4, 5]), "x.gp")).rejects.toThrow(/Could not read/);
   });

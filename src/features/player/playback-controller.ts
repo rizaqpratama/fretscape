@@ -2,7 +2,7 @@ import type { AudioEngine } from "@/engine/audio/audio-engine";
 import { WebAudioGuitarEngine } from "@/engine/audio/web-audio-engine";
 import type { Song } from "@/engine/music/schema";
 import { NoteIndex } from "@/engine/playback/note-index";
-import { compileTimeline, measureAtTime, type Timeline } from "@/engine/playback/timeline";
+import { compileTimeline, firstPerformance, measureAtTime, performanceRange, type Timeline } from "@/engine/playback/timeline";
 import { Transport, type TransportPosition, type TransportStatus } from "@/engine/playback/transport";
 import { createTicker } from "@/lib/ticker";
 
@@ -85,17 +85,21 @@ export class PlaybackController {
     this.transport.seek(time);
   }
 
-  seekMeasure(index: number): void {
-    const m = this.timeline.measures[Math.max(0, Math.min(index, this.timeline.measures.length - 1))];
+  /** Go to a written measure (its first performance when the song has repeats). */
+  seekMeasure(writtenIndex: number): void {
+    const last = this.timeline.song.measures.length - 1;
+    const m = firstPerformance(this.timeline, Math.max(0, Math.min(writtenIndex, last)));
     if (m) this.transport.seek(m.start);
   }
 
+  /** Step through measures in performance order (so repeats are followed). */
   stepMeasure(delta: number): void {
     const cur = measureAtTime(this.timeline, this.position().time);
     // "Previous" from inside a measure goes to its start first, like most players.
     const pos = this.position().time;
-    if (delta < 0 && pos - cur.start > 0.25) this.seekMeasure(cur.index);
-    else this.seekMeasure(cur.index + delta);
+    const ms = this.timeline.measures;
+    const target = delta < 0 && pos - cur.start > 0.25 ? cur : ms[Math.max(0, Math.min(cur.index + delta, ms.length - 1))];
+    if (target) this.transport.seek(target.start);
   }
 
   setSpeed(speed: number): void {
@@ -116,13 +120,13 @@ export class PlaybackController {
       this.transport.setLoop(null, false);
       return;
     }
-    const a = this.timeline.measures[range.startMeasure];
-    const b = this.timeline.measures[range.endMeasure];
-    if (!a || !b) {
+    // Written measures → their (first) performance, so loops inside repeats work.
+    const r = performanceRange(this.timeline, range.startMeasure, range.endMeasure);
+    if (!r) {
       this.transport.setLoop(null, false);
       return;
     }
-    this.transport.setLoop({ start: a.start, end: b.end }, enabled);
+    this.transport.setLoop({ start: r.first.start, end: r.last.end }, enabled);
   }
 
   setMasterVolume(v: number): void {
@@ -164,6 +168,8 @@ export class PlaybackController {
       this.engine.scheduleNote({
         note: {
           id: `preview-${n.string}`,
+          sourceId: `preview-${n.string}`,
+          writtenTick: 0,
           trackId: "__preview__",
           string: n.string,
           fret: 0,
@@ -231,6 +237,6 @@ export class PlaybackController {
   }
 
   private prepareAudio(): void {
-    this.engine.prepare(new Set(this.timeline.notes.map((n) => n.midi)));
+    this.engine.prepare(new Set(this.timeline.notes.map((n) => n.audio.soundingMidi ?? n.midi)));
   }
 }

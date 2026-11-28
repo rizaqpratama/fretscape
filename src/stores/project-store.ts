@@ -17,7 +17,9 @@ import {
   toEnginePreferences,
   type FingeringUiPrefs,
 } from "@/features/fingering/preferences";
-import { parseScoreBytes } from "@/parsers/guitar-pro";
+import { parseInWorker } from "@/features/import/import-client";
+import { importKindFor } from "@/features/import/parse-file";
+import { parseAsciiTab } from "@/parsers/ascii-tab/ascii-tab";
 import {
   defaultPracticeSettings,
   newProjectId,
@@ -113,6 +115,7 @@ interface Actions {
   returnFromExercise(): void;
   // files & projects
   importFile(file: File): Promise<void>;
+  importAsciiTab(text: string, name?: string): boolean;
   loadDemo(): void;
   saveProject(name?: string): Promise<void>;
   openProject(id: string): Promise<void>;
@@ -242,7 +245,7 @@ export const useProjectStore = create<ProjectStore>()(
             const t = getController().position().time;
             const m = getController().currentTimeline.measures.find((x) => t >= x.start && t < x.end) ??
               getController().currentTimeline.measures[0]!;
-            get().setLoopRange(m.index, m.index);
+            get().setLoopRange(m.written, m.written);
             return;
           }
           getController().setLoopMeasures(loop, on);
@@ -388,11 +391,13 @@ export const useProjectStore = create<ProjectStore>()(
               notify({ kind: "info", message: `Imported project "${project.name}". Save to keep it in this browser.` });
               return;
             }
-            const bytes = new Uint8Array(await file.arrayBuffer());
-            const { song, warnings } =
-              lower.endsWith(".mid") || lower.endsWith(".midi")
-                ? (await import("@/parsers/midi/midi-to-song")).midiToSong(bytes, file.name)
-                : await parseScoreBytes(bytes, file.name);
+            // Parsing (alphaTab, MIDI + fingering, ASCII tab) runs in a Web Worker.
+            const kind = importKindFor(file.name);
+            const { song, warnings } = await parseInWorker(
+              kind === "ascii"
+                ? { kind, fileName: file.name, text: await file.text() }
+                : { kind: kind === "project" ? "score" : kind, fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) },
+            );
             loadSong(song, defaultPracticeSettings(song), {
               projectId: null,
               projectName: song.title,
@@ -405,6 +410,23 @@ export const useProjectStore = create<ProjectStore>()(
             notify({ kind: "error", message: e instanceof Error ? e.message : "Import failed." });
           } finally {
             set({ busy: false });
+          }
+        },
+        importAsciiTab(text, name = "Pasted tab") {
+          try {
+            const { song, warnings } = parseAsciiTab(text, name);
+            loadSong(song, defaultPracticeSettings(song), {
+              projectId: null,
+              projectName: song.title,
+              createdAt: Date.now(),
+              dirty: true,
+            });
+            notify({ kind: "info", message: `Imported "${song.title}" (${song.measures.length} bars).` });
+            for (const w of warnings) notify({ kind: "warning", message: w });
+            return true;
+          } catch (e) {
+            notify({ kind: "error", message: e instanceof Error ? e.message : "Could not read the tab." });
+            return false;
           }
         },
         loadDemo() {

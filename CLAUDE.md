@@ -25,6 +25,10 @@ Read `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before changing engine code.
 - **Microphone analysis** runs on the playback AudioContext (same clock) and in
   `workers/analysis.worker.ts`, never on the main or audio thread. Scoring is single-note only:
   never present chords, strings or picking direction as judged (see DECISIONS D32–D36).
+- **Video export is offline and deterministic** (DECISIONS D37–D40): frames come from the frame
+  index (`songTimeAt(i / fps)`), never the wall clock; audio is scheduled by the real `Transport`
+  via `scheduleExportAudio` on an `OfflineAudioContext`. Probe codecs (`probeCapabilities`); never
+  assume AAC/H.264. LiveLayer reads an injected `FrameSource` during export.
 - **Parsers only produce `Song`s.** Nothing downstream may depend on alphaTab types.
 - **Per-frame work is imperative.** `useFrame`/`requestAnimationFrame` mutate refs and Three.js
   objects; do not set React state per frame. Hold mutable scene objects in refs (React Compiler lint).

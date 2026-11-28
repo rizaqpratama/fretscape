@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { fretDistance, noteMarkerPosition, stringOffset } from "@/engine/fretboard/geometry";
 import { midiToName } from "@/engine/music/pitch";
 import type { Track } from "@/engine/music/schema";
-import type { NoteWindow } from "@/engine/playback/note-index";
+import type { NoteIndex, NoteWindow } from "@/engine/playback/note-index";
 import type { TimelineNote } from "@/engine/playback/timeline";
 import { hasTechnique, techniqueSymbol } from "@/engine/techniques/registry";
 import type { LabelMode } from "@/stores/project-store";
@@ -32,6 +32,22 @@ export interface LiveLayerProps {
   upcomingSeconds: number;
   stringVibration: boolean;
   highway: boolean;
+  /**
+   * Where time comes from. Omitted: the app's playback controller (live). Video export passes a
+   * deterministic source driven by the frame index, so frames do not depend on wall-clock time.
+   */
+  source?: FrameSource;
+}
+
+/** What LiveLayer reads each frame. */
+export interface FrameSource {
+  /** Song seconds under the playhead. */
+  songTime(): number;
+  /** A monotonically increasing clock in seconds (drives string wobble and spinning markers). */
+  clock(): number;
+  speed(): number;
+  playing(): boolean;
+  noteIndex(trackId: string): NoteIndex | undefined;
 }
 
 const stringVertex = /* glsl */ `
@@ -220,19 +236,19 @@ export function LiveLayer(props: LiveLayerProps) {
     const { strings, pools, palm } = sceneRef.current;
     const p = propsRef.current;
     const c = getController();
-    c.pump();
+    const src = p.source;
+    if (!src) c.pump();
     const explorer = useExplorerStore.getState();
-    if (explorer.overlay) {
+    if (!src && explorer.overlay) {
       palm.visible = false;
       renderOverlay(explorer.overlay, explorer.labels, strings, pools, stringCount, L, c.engine.now(), c.lastPreviewAt, p.stringVibration);
       return;
     }
-    debugFrame.overlay = false;
-    const pos = c.visualPosition();
-    const t = pos.time;
-    const speed = c.speed;
-    const playing = c.status === "playing";
-    const index = c.noteIndex(p.track.id);
+    if (!src) debugFrame.overlay = false;
+    const t = src ? src.songTime() : c.visualPosition().time;
+    const speed = src ? src.speed() : c.speed;
+    const playing = src ? src.playing() : c.status === "playing";
+    const index = src ? src.noteIndex(p.track.id) : c.noteIndex(p.track.id);
     const win = windowRef.current;
     const look = p.showUpcoming || p.highway ? (p.highway ? Math.max(2.5, p.upcomingSeconds) : p.upcomingSeconds) * speed : 0;
     if (index) index.query(t, look, win);
@@ -241,7 +257,7 @@ export function LiveLayer(props: LiveLayerProps) {
       win.upcoming.length = 0;
     }
     // While stopped/paused, show what is under the playhead but do not animate strings.
-    const clockT = c.engine.now();
+    const clockT = src ? src.clock() : c.engine.now();
 
     // strings
     for (let i = 0; i < strings.length; i++) {
@@ -339,10 +355,12 @@ export function LiveLayer(props: LiveLayerProps) {
       m.group.visible = true;
     });
 
-    debugFrame.time = t;
-    debugFrame.markers = markers;
-    debugFrame.trackId = p.track.id;
-    debugFrame.frames++;
+    // The e2e debug handle describes the studio view, not an export in progress.
+    const dbg = src ? exportDebugFrame : debugFrame;
+    dbg.time = t;
+    dbg.markers = markers;
+    dbg.trackId = p.track.id;
+    dbg.frames++;
   });
 
   return (
@@ -363,6 +381,8 @@ export function LiveLayer(props: LiveLayerProps) {
 
 /** Read by the e2e test through window.__fretscape. */
 export const debugFrame = { time: 0, markers: [] as string[], trackId: "", frames: 0, overlay: false };
+/** Same, for the video-export renderer (lets tests check exported frames show the right notes). */
+export const exportDebugFrame = { time: 0, markers: [] as string[], trackId: "", frames: 0, overlay: false };
 
 /** Static chord (explorer) display: replaces the song's notes while an explorer is open. */
 function renderOverlay(

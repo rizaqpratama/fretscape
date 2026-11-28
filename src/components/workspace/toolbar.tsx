@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileUp, FolderOpen, Guitar, Loader2, Save, Video } from "lucide-react";
+import { Download, FileUp, FolderOpen, Guitar, Loader2, Save } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -8,6 +8,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { findPreset, TUNING_PRESETS, tuningFromNames, tuningLabel } from "@/engine/fretboard/tuning";
 import { GUITAR_PRO_EXTENSIONS, MUSICXML_EXTENSIONS } from "@/parsers/guitar-pro";
 import { useProjectStore } from "@/stores/project-store";
+import { ExportDialog } from "@/components/export/export-dialog";
 import { OpenProjectDialog } from "./open-project-dialog";
 import { PasteTabDialog } from "./paste-tab-dialog";
 import { SettingsDialog } from "./settings-dialog";
@@ -117,13 +118,7 @@ export function Toolbar() {
         </div>
       </Tip>
       <SettingsDialog />
-      <Tip label="Video export is planned for Phase 4 — not available yet">
-        <span>
-          <Button size="sm" variant="outline" disabled aria-label="Export video (planned)">
-            <Video /> Export video
-          </Button>
-        </span>
-      </Tip>
+      <ExportDialog />
     </header>
   );
 }

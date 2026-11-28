@@ -54,9 +54,19 @@ Known limits (documented, honest):
 - ⏳ Polyphonic (chord) scoring; string / picking-direction detection; a learned model behind the
   `FeedbackEngine` interface
 
-## Phase 4 — Content Creation
-- ⏳ Video export (WebCodecs + muxing, MediaRecorder fallback), 16:9 / 9:16 / 1:1,
-  720p/1080p, 30/60 fps, themes, overlays, branding
+## Phase 4 — Content Creation ✅
+- ✅ Video export: offline, frame-by-frame WebCodecs encoding muxed with mediabunny; picture and
+  audio from one timeline, in sync by construction at any speed (D37, D38)
+- ✅ 16:9 / 9:16 / 1:1, 720p / 1080p, 30 / 60 fps; codecs chosen by probing this browser (MP4
+  H.264 + AAC or Opus, WebM VP9 + Opus), never assumed (D39)
+- ✅ Real-time MediaRecorder fallback for browsers without WebCodecs (D39)
+- ✅ Content: background presets, solid colour or your own image, title and subtitle, scrolling
+  tab overlay, optional "Made with Fretscape", speed, whole song or the loop, camera angle,
+  frame fitted to the frets played, optional metronome (D40)
+- ✅ Live preview with a scrubber, progress, cancel, download
+- ⏳ Streaming to disk for very long, high-resolution exports (today the file is built in memory)
+- ⏳ Notation overlay in video (alphaTab rendering per frame; attribution must stay visible, D31)
+- ⏳ Background music / voice-over track, multiple tracks on screen, custom fonts
 
 ## Phase 5 — SaaS readiness (only when needed)
 - ⏳ Auth, cloud sync, profiles, sharing, public exercise library, subscriptions

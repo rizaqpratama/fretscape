@@ -320,3 +320,50 @@ and a play-along take on an imported part scores ≥ 75 with green tab notes (st
 mic/playback phases). **Not tested: a real guitar, microphone or audio interface.** Thresholds
 (gate −50 dBFS, attack +9 dB, YIN 0.15) are tuned on synthetic audio and may need adjusting on
 real setups; that is the first thing to validate with users.
+
+## D37 — Video export renders offline, frame by frame
+Options: (a) record the live studio canvas with `MediaRecorder`; (b) render each frame at an exact
+timestamp and encode with WebCodecs. (a) is simple but inherits every dropped frame, tab switch
+and GC pause, its timestamps come from the wall clock, and it takes as long as the clip. (b) is
+deterministic: frame *i* shows song time `rangeStart + (i/fps − leadIn) × speed`, the audio is
+rendered offline with the same mapping, and the file takes as long as the device needs to render
+it: measured 56 s for a 24 s clip at 720p30 with *software* WebGL (SwiftShader, CI container);
+a GPU should be several times faster, but that has not been measured yet. **Chosen: (b)**, with
+(a) as the fallback (D39). The export has its own clock (output time τ); it never starts a
+second live transport, and the live transport is paused while exporting.
+
+## D38 — A/V sync by construction, reusing the real Transport and synth
+The soundtrack is not a separate re-implementation: `scheduleExportAudio` runs the app's own
+`Transport` against a sink whose clock is frozen at τ = leadIn, with a lookahead covering the
+whole range, so speed, repeats/jumps, mute/solo, expression hints and the metronome behave
+exactly as in playback. `WebAudioGuitarEngine` accepts an injected `OfflineAudioContext`. A unit
+test checks every scheduled note starts at the output time whose frame shows it under the
+playhead; the e2e test decodes the exported file and finds the first onset at 1.00 s (± 30 ms,
+the lead-in), and `ffprobe` shows both streams starting at 0 with equal durations. Audio is
+appended in 1-second chunks as the video advances, so the muxer interleaves the tracks.
+
+## D39 — Codecs are probed, never assumed; mediabunny for muxing
+Probed in Chromium (Playwright, secure context): H.264 High, VP9, VP8 and AV1 encode; **AAC does
+not**; Opus does. `MediaRecorder` offers WebM (VP9/VP8 + Opus) only. Safari has AAC. So the
+dialog asks the browser (`canEncodeVideo/Audio` at the chosen size and rate) and picks by
+container preference: MP4 → H.264 (else HEVC, VP9, AV1) + AAC (else Opus, with a visible note that
+some older players do not play Opus-in-MP4); WebM → VP9 (else VP8, AV1) + Opus. Containers that
+cannot be produced are refused with a message. No WebCodecs → the real-time `MediaRecorder` path
+(WebM), labelled as taking as long as the clip.
+Muxer: **mediabunny** (MPL-2.0, used unmodified as a dependency, like alphaTab). Its predecessors
+`mp4-muxer`/`webm-muxer` (MIT) are deprecated in its favour. The file is built in memory
+(`BufferTarget`); streaming to disk is a later improvement for very long 1080p60 exports.
+
+## D40 — What goes into the frame
+Layout bands (pure, tested for every format/option combination): title, the 3D stage (a canvas
+exactly the band's size, so nothing is stretched), the tab strip, the branding line. The 3D view
+uses export-specific cameras: horizontal frames look at the neck from the player's side (or from
+above); **vertical 9:16 turns the neck to run top-to-bottom, nut on top**, which uses a phone
+screen far better than a tiny horizontal neck. "Fit to notes" frames only the frets the clip
+uses (highest + 2, at least 5). The tab strip is drawn with Canvas2D (not alphaTab), scrolls at a
+constant on-screen speed, highlights sounding notes in their string colour and draws bar lines.
+Branding ("Made with Fretscape") is optional and off-able; no third-party marks are drawn, so the
+alphaTab attribution rule (D31) does not apply to video (notation is not rendered into video).
+A one-second lead-in shows the first notes approaching; a two-second tail lets strings ring and
+fades the audio over its last 0.8 s.
+

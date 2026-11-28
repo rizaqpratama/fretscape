@@ -31,7 +31,7 @@ test("boots with the original demo song", async ({ page }) => {
   await expect(page.getByTestId("track-lead")).toBeVisible();
   await expect(page.getByTestId("track-rhythm")).toBeVisible();
   await expect(page.getByTestId("measure-8")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Export video (planned)" })).toBeDisabled();
+  await expect(page.getByTestId("export-video")).toBeEnabled();
 });
 
 test("plays audio and keeps fretboard, tab and clock in sync", async ({ page }) => {

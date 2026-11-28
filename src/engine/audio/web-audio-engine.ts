@@ -19,10 +19,25 @@ const BUFFER_SECONDS = 3.5;
  * `performance.now()` so the UI clock still works, and nothing is audible.
  */
 export class WebAudioGuitarEngine implements AudioEngine {
-  private ctx: AudioContext | null = null;
+  private ctx: BaseAudioContext | null = null;
+  /** True when rendering into an injected (offline) context, e.g. for video export. */
+  private readonly offline: boolean;
 
+  /**
+   * @param opts.context render into this context instead of creating a real-time one (an
+   *   `OfflineAudioContext` for exports). The engine then never resumes or closes it.
+   */
+  constructor(opts: { context?: BaseAudioContext } = {}) {
+    this.offline = opts.context !== undefined;
+    if (opts.context) {
+      this.ctx = opts.context;
+      this.buildGraph(opts.context);
+    }
+  }
+
+  /** The real-time AudioContext (null before the first gesture, and for offline engines). */
   get context(): AudioContext | null {
-    return this.ctx;
+    return this.offline ? null : (this.ctx as AudioContext | null);
   }
   private master: GainNode | null = null;
   private clickBus: GainNode | null = null;
@@ -40,6 +55,7 @@ export class WebAudioGuitarEngine implements AudioEngine {
   }
 
   async resume(): Promise<void> {
+    if (this.offline) return;
     if (!this.ctx && !this.failed) {
       try {
         const Ctor =
@@ -56,7 +72,7 @@ export class WebAudioGuitarEngine implements AudioEngine {
         return;
       }
     }
-    if (this.ctx && this.ctx.state === "suspended") await this.ctx.resume();
+    if (this.ctx && this.ctx.state === "suspended") await (this.ctx as AudioContext).resume();
   }
 
   /**
@@ -68,9 +84,10 @@ export class WebAudioGuitarEngine implements AudioEngine {
   }
 
   outputLatency(): number {
-    if (!this.ctx) return 0;
-    const out = (this.ctx as AudioContext & { outputLatency?: number }).outputLatency;
-    return (typeof out === "number" && out > 0 ? out : 0) + (this.ctx.baseLatency || 0);
+    if (!this.ctx || this.offline) return 0;
+    const rt = this.ctx as AudioContext & { outputLatency?: number };
+    const out = rt.outputLatency;
+    return (typeof out === "number" && out > 0 ? out : 0) + (rt.baseLatency || 0);
   }
 
   prepare(midiNotes: Iterable<number>): void {
@@ -214,7 +231,7 @@ export class WebAudioGuitarEngine implements AudioEngine {
 
   dispose(): void {
     this.cancelFrom(-Infinity);
-    void this.ctx?.close();
+    if (!this.offline) void (this.ctx as AudioContext | null)?.close();
     this.ctx = null;
     this.trackBuses.clear();
     this.buffers.clear();
@@ -222,7 +239,7 @@ export class WebAudioGuitarEngine implements AudioEngine {
 
   // ── internals ────────────────────────────────────────────────────────────
 
-  private buildGraph(ctx: AudioContext): void {
+  private buildGraph(ctx: BaseAudioContext): void {
     this.master = ctx.createGain();
     this.master.gain.value = this.masterVolume;
     // Gentle "body": low-mid warmth, tamed highs, a limiter-ish compressor.

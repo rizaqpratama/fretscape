@@ -122,6 +122,35 @@ fits a hand span) ─handStates─▶ (voicing, index-finger fret, fingers, stat
 - UI sliders map to weights in `features/fingering/preferences.ts`.
 - See DECISIONS D13–D18 for trade-offs.
 
+## Video export (`engine/export`, `features/export`, `components/export`)
+
+```
+ExportDialog ──settings──▶ runExport
+   │                         ├─ renderExportAudio: OfflineAudioContext + WebAudioGuitarEngine({context})
+   │                         │     └─ scheduleExportAudio: the app's Transport, clock held at τ = leadIn,
+   │                         │        lookahead = whole range → every note scheduled up front
+   │                         └─ for frame i: τ = i / fps
+   │                               ExportFrameSource.set({ songTime: songTimeAt(τ), clock: τ, … })
+   │                               ExportStage.render(τ)   (R3F, frameloop="never", LiveLayer source=…)
+   │                               drawFrame(2D): background, title, 3D stage, tab strip, branding
+   │                               CanvasSource.add(τ, 1/fps)  + AudioBufferSource.add(1 s chunks)
+   └─ mediabunny Output (Mp4OutputFormat | WebMOutputFormat) → BufferTarget → Blob → download
+```
+
+- **Time.** Output time τ is the only clock: frame *i* is at `i / fps` (exact, no accumulation);
+  `songTimeAt(τ) = rangeStart + (τ − leadIn) × speed`. Audio uses the same mapping because the
+  real Transport schedules it against a clock frozen at `leadIn`. Nothing reads wall-clock time,
+  so an export is a pure function of (song, settings) and renders as fast as the device can.
+- **LiveLayer** takes an optional `FrameSource`; without one it reads the playback controller as
+  before. The export stage is a second R3F root (portalled to `<body>`, invisible, exactly the
+  size of the stage band) with a transparent clear colour so the background shows through.
+- **Pure parts** (`engine/export`): formats and layout bands, timing, codec preference, tab-strip
+  maths, camera framing (`exportCamera`, vertical video turns the neck so the nut is on top),
+  `fitFrets`, and `scheduleExportAudio`. All unit-tested.
+- **Fallback.** Without WebCodecs, `recordWithMediaRecorder` plays the offline-rendered audio
+  through a `MediaStreamAudioDestinationNode` and draws frames from *that* context's clock while
+  `MediaRecorder` captures canvas + audio (real time, WebM).
+
 ## Persistence
 
 `storage/db.ts` opens the versioned database (v1 projects, v2 practice log).

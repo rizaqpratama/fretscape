@@ -27,8 +27,10 @@ practice loops, entirely in the browser.
   shown on the neck, and turned into practice runs at any tempo with one click.
 - **Exercises**: 7 technique exercises (picking, chromatic, spider, string skipping, legato,
   pentatonic runs, sweeps) with automatic tempo progression and a practice log.
+- **Video export**: render the fretboard, a scrolling tab strip and the audio to MP4 or WebM in
+  16:9, 9:16 or 1:1, 720p/1080p, 30/60 fps, on your device, in sync at any speed.
 
-Status: **Phases 1–3 complete** (Phase 3 for single notes; not yet validated on real guitars). Next: Phase 4 (video export). See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: **Phases 1–4 complete** (Phase 3 for single notes; not yet validated on real guitars). Phase 5 (accounts, sync) only when needed. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quick start
 
@@ -67,6 +69,10 @@ npm run dev          # http://localhost:3000
    log with time played and the highest tempo you reached.
 9. **Save** stores the project in this browser (IndexedDB). **Open** lists saved projects.
    The download button exports a `.fretscape.json` file you can import elsewhere.
+10. **Export video** (toolbar): choose format, resolution, frame rate, file type, range (whole song
+    or the loop), speed, camera, background, title, tab overlay and branding; scrub the preview,
+    then export. Rendering happens in your browser; nothing is uploaded. Chromium has no AAC
+    encoder, so its MP4s carry Opus audio (the dialog says so); Safari uses AAC.
 
 Keyboard: <kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> previous/next measure ·
 <kbd>Home</kbd> stop · <kbd>L</kbd> loop · <kbd>M</kbd> metronome.

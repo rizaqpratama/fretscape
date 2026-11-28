@@ -8,7 +8,8 @@ import { NotationView } from "@/components/notation/notation-view";
 import { ExercisePanel } from "@/components/explorer/exercise-panel";
 import { ScaleExplorer } from "@/components/explorer/scale-explorer";
 import { FretboardCanvas } from "@/components/fretboard/fretboard-canvas";
-import { debugFrame } from "@/components/fretboard/live-layer";
+import { exportDebug } from "@/components/export/export-dialog";
+import { debugFrame, exportDebugFrame } from "@/components/fretboard/live-layer";
 import { TabView } from "@/components/tablature/tab-view";
 import { TimelineStrip } from "@/components/tablature/timeline-strip";
 import { TransportBar } from "@/components/transport/transport-bar";
@@ -55,6 +56,20 @@ declare global {
       };
       /** Test-only: set the latency without the calibration UI. */
       setLatencyMs(ms: number): void;
+      /** The last video export (Phase 4), its error and the probed encoder support. */
+      exported(): {
+        url: string | null;
+        fileName: string | null;
+        size: number;
+        duration: number;
+        frames: number;
+        encoder: string | null;
+        codecs: string | null;
+        error: string | null;
+        caps: { webCodecs: boolean; video: string[]; audio: string[]; mediaRecorder: string | null } | null;
+        /** Markers on the last exported frame (same shape as `frame()`). */
+        lastFrame: { time: number; markers: string[]; frames: number };
+      };
     };
   }
 }
@@ -111,6 +126,22 @@ function installDebugHandle() {
     },
     frame() {
       return { ...debugFrame, markers: [...debugFrame.markers] };
+    },
+    exported() {
+      const l = exportDebug.last;
+      const c = exportDebug.caps;
+      return {
+        url: l?.url ?? null,
+        fileName: l?.fileName ?? null,
+        size: l?.blob.size ?? 0,
+        duration: l?.duration ?? 0,
+        frames: l?.frames ?? 0,
+        encoder: l?.encoder ?? null,
+        codecs: l?.choice ? `${l.choice.container}:${l.choice.video}+${l.choice.audio}` : null,
+        error: exportDebug.error,
+        caps: c ? { webCodecs: c.webCodecs, video: [...c.video], audio: [...c.audio], mediaRecorder: c.mediaRecorder } : null,
+        lastFrame: { time: exportDebugFrame.time, markers: [...exportDebugFrame.markers], frames: exportDebugFrame.frames },
+      };
     },
     expectedActive(trackId, time) {
       const notes = getController().currentTimeline.byTrack.get(trackId) ?? [];

@@ -13,8 +13,10 @@ practice loops, entirely in the browser.
 - **Fingering optimizer**: finger numbers for any tab, re-finger a track in another position,
   double-click a note to see where else to play it, ranked against its neighbours.
 - **Practice**: loop any measure range, step measure by measure, save projects locally.
+- **Chord library**: every playable voicing of 17 chord types in any key, ranked and fingered,
+  with chord charts, inversions, and the selected chord shown on the 3D neck.
 
-Status: **Phase 1 (MVP) complete; Phase 2 in progress** (fingering optimizer + MIDI import done). See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: **Phase 1 (MVP) complete; Phase 2 in progress** (fingering optimizer, MIDI import and chord library done). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quick start
 
@@ -44,7 +46,9 @@ npm run dev          # http://localhost:3000
 5. **Fingering** (sidebar): *Add finger numbers* keeps the tab and picks fingers; *Re-finger
    positions…* offers the same notes elsewhere on the neck (undoable). Double-click a tab note
    for its alternatives. Switch marker labels to *Finger* in Settings to see them on the neck.
-6. **Save** stores the project in this browser (IndexedDB). **Open** lists saved projects.
+6. **Chords** (lower panel tab, or *Chord library* in the sidebar): pick a root and quality, filter
+   by inversion, click a chart to see it on the neck and hear it. <kbd>Space</kbd> strums it.
+7. **Save** stores the project in this browser (IndexedDB). **Open** lists saved projects.
    The download button exports a `.fretscape.json` file you can import elsewhere.
 
 Keyboard: <kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> previous/next measure ·

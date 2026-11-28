@@ -32,6 +32,6 @@ Read `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before changing engine code.
 - Record notable decisions in `docs/DECISIONS.md` and update `docs/ROADMAP.md`.
 
 ## Layout
-`src/engine` (music, fretboard, playback, audio, techniques, fingering) · `src/parsers` · `src/storage` ·
+`src/engine` (music, fretboard, playback, audio, techniques, fingering, theory) · `src/parsers` · `src/storage` ·
 `src/stores` (Zustand + controller singleton) · `src/features/player` · `src/components`
-(ui, workspace, fretboard, tablature, transport) · `src/tests` (unit + fixtures) · `e2e/`.
+(ui, workspace, fretboard, tablature, transport, explorer) · `src/tests` (unit + fixtures) · `e2e/`.

@@ -23,7 +23,10 @@ Known Phase 1 limits (documented, honest):
 
 ## Phase 2 — Practice Studio 🚧
 - ⏳ Scale explorer (major, minors, pentatonics, blues, modes; positions; intervals)
-- ⏳ Chord explorer (triads, 7ths, sus, power, barre shapes, inversions)
+- ✅ Chord explorer: 17 qualities × 12 roots, every playable voicing fingered (barres, canonical
+  open fingerings), named (open / CAGED shapes), inversion filter, chord charts, shown on the
+  3D neck with finger / note / interval labels, strum preview
+- ⏳ Chord explorer: drop-2/3 and rootless jazz voicings, triad-only view, add to a practice list
 - ⏳ Exercise generator → emits normal `Song`s (alternate picking, string skipping,
   chromatic, pentatonic runs, legato, finger independence, sweeps)
 - ✅ Fingering optimizer: DP over voicing × hand position, finger numbers, locked tab,

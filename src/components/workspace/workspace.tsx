@@ -2,6 +2,7 @@
 
 import { Box, Eye, Layers, Square, Users, X } from "lucide-react";
 import { useEffect } from "react";
+import { ChordExplorer } from "@/components/explorer/chord-explorer";
 import { FretboardCanvas } from "@/components/fretboard/fretboard-canvas";
 import { debugFrame } from "@/components/fretboard/live-layer";
 import { TabView } from "@/components/tablature/tab-view";
@@ -10,6 +11,7 @@ import { TransportBar } from "@/components/transport/transport-bar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tip, TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useExplorerStore } from "@/stores/explorer-store";
 import { getController } from "@/stores/player";
 import { useProjectStore, type ViewMode } from "@/stores/project-store";
 import { Sidebar } from "./sidebar";
@@ -28,7 +30,7 @@ declare global {
     /** Read-only debug/testing handle. */
     __fretscape?: {
       position(): { time: number; tick: number; status: string; speed: number };
-      frame(): { time: number; markers: string[]; trackId: string; frames: number };
+      frame(): { time: number; markers: string[]; trackId: string; frames: number; overlay: boolean };
       expectedActive(trackId: string, time: number): string[];
       stats(): { scheduledNotes: number; scheduledClicks: number; audio: boolean };
       measureStart(index: number): number;
@@ -45,10 +47,14 @@ function useKeyboardShortcuts() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const s = useProjectStore.getState();
       switch (e.key) {
-        case " ":
+        case " ": {
           e.preventDefault();
-          void s.togglePlay();
+          // In the chord explorer, Space strums the chord shown on the neck.
+          const overlay = useExplorerStore.getState().overlay;
+          if (useExplorerStore.getState().panel === "chords" && overlay) void getController().previewChord(overlay.notes);
+          else void s.togglePlay();
           break;
+        }
         case "ArrowLeft":
           e.preventDefault();
           s.stepMeasure(-1);
@@ -110,6 +116,67 @@ function installDebugHandle() {
   };
 }
 
+function LowerPanel() {
+  const panel = useExplorerStore((s) => s.panel);
+  const setPanel = useExplorerStore((s) => s.setPanel);
+  return (
+    <div
+      className={cn(
+        "flex flex-col border-t border-border bg-panel",
+        panel === "chords" ? "min-h-[300px] flex-[3]" : "min-h-[180px] flex-[2]",
+      )}
+    >
+      <div className="flex items-center gap-2 border-b border-border px-3 pt-1.5">
+        <div role="tablist" aria-label="Lower panel" className="flex gap-1">
+          {(
+            [
+              { id: "tab", label: "Tablature" },
+              { id: "chords", label: "Chords" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={panel === t.id}
+              data-testid={`panel-${t.id}`}
+              onClick={() => {
+                if (t.id !== "tab") getController().pause();
+                setPanel(t.id);
+              }}
+              className={cn(
+                "-mb-px border-b-2 px-3 py-1.5 text-xs font-medium",
+                panel === t.id ? "border-accent text-foreground" : "border-transparent text-muted hover:text-foreground",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+          <Tip label="Scale explorer is next in Phase 2 — not built yet">
+            <span role="tab" aria-disabled className="cursor-not-allowed px-3 py-1.5 text-xs font-medium text-muted/50">
+              Scales
+            </span>
+          </Tip>
+        </div>
+        {panel === "chords" && (
+          <span className="ml-auto pb-1 text-[11px] text-muted">The fretboard shows the selected chord · back to Tablature for the song</span>
+        )}
+      </div>
+      {panel === "tab" ? (
+        <>
+          <TimelineStrip />
+          <div className="min-h-0 flex-1">
+            <TabView />
+          </div>
+        </>
+      ) : (
+        <div className="min-h-0 flex-1">
+          <ChordExplorer />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Workspace() {
   const init = useProjectStore((s) => s.init);
   const viewMode = useProjectStore((s) => s.view.viewMode);
@@ -155,12 +222,7 @@ export function Workspace() {
                 </ToggleGroup>
               </div>
             </div>
-            <div className="flex min-h-[180px] flex-[2] flex-col border-t border-border bg-panel">
-              <TimelineStrip />
-              <div className="min-h-0 flex-1">
-                <TabView />
-              </div>
-            </div>
+            <LowerPanel />
           </main>
         </div>
         <TransportBar />

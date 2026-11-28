@@ -120,3 +120,25 @@ Users adjust open strings, target position, stretches and familiar shapes; a pur
 geometric on each half so its middle is exactly the engine default. Preferences are per user
 (localStorage), not per project, and apply to all fingering actions. Sliders commit on release
 so large tracks are not re-optimized on every drag step.
+
+## D19 — Chord voicing finder: exhaustive window search + guitarist ranking
+For each 4-fret window, every string is muted or plays a chord tone (open strings always
+allowed). Candidates must contain the required tones, sound ≥ 3 strings (2 for power chords),
+have ≤ 1 interior mute and be fingerable: one finger per note in fret order, or an index barre
+when > 4 notes are fretted (a barre may not cross an open string). A pitch-class bitmask during
+the search rejects most dead ends early: ~20–35 ms per chord.
+Ranking encodes what players value: named shapes first (open shapes, then CAGED shapes moved up
+the neck, named only after open shapes of the same quality), full chords over fragments, a
+moderate barre cost, penalties for open strings mixed into high positions and for inversions.
+A voicing that is just a fuller voicing with strings left out (same bass, same frets, not much
+harder) is dropped: it is the same chord strummed differently. Chord tones are spelled by scale
+degree (Bm/F♯, not Bm/G♭).
+**Trade-offs:** ranking weights are hand-tuned; found by inspecting A, Bm, G7 and Cmaj7 lists
+(the first version ranked odd 3-note fragments above the A barre chord and lost open Cmaj7).
+No rootless/jazz drop voicings yet; shape names are for standard 6-string tuning.
+
+## D20 — Chord preview strums bypass the Transport (still one clock)
+A preview strum is a one-shot sound, not timeline playback, so `PlaybackController.previewChord`
+pauses the song and schedules notes directly on the AudioEngine at audio-clock times. No second
+transport or timer is introduced. While an explorer is open, the fretboard shows a static
+overlay (`stores/explorer-store.ts`) instead of the song; Space strums the chord.

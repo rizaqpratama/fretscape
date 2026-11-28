@@ -1,12 +1,13 @@
 "use client";
 
 import { BookOpen, Dumbbell, Lock, Music2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Tip } from "@/components/ui/tooltip";
 import { tuningLabel } from "@/engine/fretboard/tuning";
 import type { TechniqueType } from "@/engine/music/schema";
 import { TECHNIQUES, type SupportLevel } from "@/engine/techniques/registry";
 import { cn } from "@/lib/utils";
+import { useExplorerStore } from "@/stores/explorer-store";
+import { getController } from "@/stores/player";
 import { FingeringPanel } from "./fingering-panel";
 import { useProjectStore } from "@/stores/project-store";
 
@@ -35,6 +36,7 @@ export function Sidebar() {
   const selectTrack = useProjectStore((s) => s.selectTrack);
   const toggleMute = useProjectStore((s) => s.toggleMute);
   const toggleSolo = useProjectStore((s) => s.toggleSolo);
+  const setPanel = useExplorerStore((s) => s.setPanel);
   const track = song.tracks.find((t) => t.id === settings.selectedTrackId) ?? song.tracks[0]!;
 
   const techniques = new Map<TechniqueType, number>();
@@ -127,11 +129,23 @@ export function Sidebar() {
         )}
       </Section>
 
-      <Section title="Practice library" right={<Badge>Phase 2</Badge>}>
+      <Section title="Practice library">
         <ul className="flex flex-col gap-1" aria-label="Planned features">
+          <li>
+            <button
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-panel-3"
+              onClick={() => {
+                getController().pause();
+                setPanel("chords");
+              }}
+              data-testid="open-chord-library"
+            >
+              <BookOpen className="h-4 w-4 text-accent" />
+              <span className="flex-1">Chord library</span>
+            </button>
+          </li>
           {[
             { icon: Music2, name: "Scale library" },
-            { icon: BookOpen, name: "Chord library" },
             { icon: Dumbbell, name: "Practice exercises" },
           ].map(({ icon: Icon, name }) => (
             <li key={name} className="flex cursor-not-allowed items-center gap-2 rounded px-2 py-1.5 text-sm text-muted/70">
@@ -141,7 +155,7 @@ export function Sidebar() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[11px] text-muted/80">Planned for Phase 2 — not built yet.</p>
+        <p className="mt-2 text-[11px] text-muted/80">Scales and exercises are planned for Phase 2 — not built yet.</p>
       </Section>
 
       <div className="mt-auto px-3 py-3 text-[11px] leading-relaxed text-muted/70">

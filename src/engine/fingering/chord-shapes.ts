@@ -61,9 +61,11 @@ export function matchChordShape(
   voicing: readonly FretPosition[],
   tuning: readonly number[],
   capo = 0,
+  filter?: (shape: ChordShape) => boolean,
 ): ShapeMatch | null {
   if (voicing.length < MIN_SHAPE_NOTES || !isStandardTuning(tuning)) return null;
   for (const shape of OPEN_CHORD_SHAPES) {
+    if (filter && !filter(shape)) continue;
     const fingers: (number | undefined)[] = [];
     let ok = true;
     for (const p of voicing) {

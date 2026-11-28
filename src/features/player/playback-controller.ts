@@ -140,6 +140,48 @@ export class PlaybackController {
     return !mutedTrackIds.includes(trackId);
   }
 
+  // ── one-shot previews (chord explorer) ────────────────────────────────────
+
+  /** Audio-clock time of the last preview strum (for string-vibration visuals). */
+  lastPreviewAt = -Infinity;
+
+  /**
+   * Strum notes once, low string to high. Not timeline playback: the song is paused and the
+   * notes are scheduled directly on the same audio clock, so there is still only one clock.
+   */
+  async previewChord(notes: readonly { midi: number; string: number }[], strumSeconds = 0.035): Promise<void> {
+    await this.engine.resume();
+    if (this.transport.status === "playing") this.transport.pause();
+    const now = this.engine.now();
+    this.engine.cancelFrom(now);
+    this.engine.releaseAll(now);
+    this.engine.prepare(notes.map((n) => n.midi));
+    const ordered = [...notes].sort((a, b) => b.string - a.string); // low string first
+    const start = now + 0.03;
+    this.lastPreviewAt = start;
+    ordered.forEach((n, i) => {
+      const at = start + i * strumSeconds;
+      this.engine.scheduleNote({
+        note: {
+          id: `preview-${n.string}`,
+          trackId: "__preview__",
+          string: n.string,
+          fret: 0,
+          midi: n.midi,
+          startTick: 0,
+          endTick: 0,
+          start: 0,
+          end: 0,
+          velocity: 0.75,
+          techniques: [],
+          audio: { silent: false, softAttack: false, sustainUntil: 0, damped: false },
+        },
+        startAt: at,
+        releaseAt: at + 2.5,
+      });
+    });
+  }
+
   // ── time ──────────────────────────────────────────────────────────────────
 
   /** Scheduling position (what is being sent to the audio hardware now). */

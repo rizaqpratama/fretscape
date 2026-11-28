@@ -11,6 +11,7 @@ import type { TimelineNote } from "@/engine/playback/timeline";
 import { hasTechnique, techniqueSymbol } from "@/engine/techniques/registry";
 import type { LabelMode } from "@/stores/project-store";
 import { getController } from "@/stores/player";
+import { useExplorerStore, type ExplorerLabels, type FretboardOverlay } from "@/stores/explorer-store";
 import { labelTexture, stringColor } from "./labels";
 
 /** Exaggerated string radii (real gauges are invisible at this scale). High e first. */
@@ -191,6 +192,12 @@ export function LiveLayer(props: LiveLayerProps) {
     const p = propsRef.current;
     const c = getController();
     c.pump();
+    const explorer = useExplorerStore.getState();
+    if (explorer.overlay) {
+      renderOverlay(explorer.overlay, explorer.labels, strings, pools, stringCount, L, c.engine.now(), c.lastPreviewAt, p.stringVibration);
+      return;
+    }
+    debugFrame.overlay = false;
     const pos = c.visualPosition();
     const t = pos.time;
     const speed = c.speed;
@@ -242,6 +249,8 @@ export function LiveLayer(props: LiveLayerProps) {
       markers.push(n.id);
       placeMarker(m, n, slideFret(n, t), stringCount, L, 0);
       const color = stringColor(n.string);
+      m.ball.visible = true;
+      m.label.visible = true;
       m.ball.material.color.set(color);
       m.ball.material.emissive.set(color);
       const progress = Math.min(1, (t - n.start) / Math.max(0.001, n.end - n.start));
@@ -308,7 +317,78 @@ export function LiveLayer(props: LiveLayerProps) {
 }
 
 /** Read by the e2e test through window.__fretscape. */
-export const debugFrame = { time: 0, markers: [] as string[], trackId: "", frames: 0 };
+export const debugFrame = { time: 0, markers: [] as string[], trackId: "", frames: 0, overlay: false };
+
+/** Static chord (explorer) display: replaces the song's notes while an explorer is open. */
+function renderOverlay(
+  overlay: FretboardOverlay,
+  labels: ExplorerLabels,
+  strings: StringState[],
+  pools: { active: Marker[]; upcoming: Marker[] },
+  stringCount: number,
+  L: number,
+  clockNow: number,
+  strummedAt: number,
+  vibration: boolean,
+) {
+  const since = clockNow - strummedAt;
+  for (let i = 0; i < strings.length; i++) {
+    const st = strings[i]!;
+    const u = st.mesh.material.uniforms;
+    const note = overlay.notes.find((n) => n.string === i);
+    st.fretT = note ? Math.max(0, fretDistance(L, note.fret) / L) : 0;
+    u.uFretT!.value = st.fretT;
+    u.uTime!.value = clockNow;
+    // Each string is plucked a little later in a down-strum (low string first).
+    const pluck = since - (stringCount - 1 - i) * 0.035;
+    u.uAmp!.value = note && vibration && pluck >= 0 ? 0.016 * Math.exp(-pluck * 1.6) : 0;
+    const target = note ? 1 : 0;
+    st.activeLevel += (target - st.activeLevel) * 0.25;
+    u.uActive!.value = st.activeLevel;
+  }
+  const markers: string[] = [];
+  pools.active.forEach((m, k) => {
+    const n = overlay.notes[k];
+    if (!n) {
+      m.group.visible = false;
+      return;
+    }
+    markers.push(`chord-${n.string}-${n.fret}`);
+    const x = fretToX(n.fret, L);
+    m.group.position.set(x, stringHeight(x, L) + 0.03, stringOffset(n.string, stringCount, x, L));
+    const color = stringColor(n.string);
+    m.ball.material.color.set(color);
+    m.ball.material.emissive.set(color);
+    m.ball.scale.setScalar(n.root ? 1.25 : 1);
+    m.ring.visible = n.root || n.fret === 0;
+    m.ring.material.color.set(n.root ? "#f2a33a" : color);
+    m.ring.material.opacity = 0.95;
+    m.ring.scale.setScalar(1);
+    const text = labels === "finger" ? (n.fret === 0 ? "0" : n.label.finger) : n.label[labels];
+    setLabel(m, text, "#ffffff", null);
+    m.label.visible = true;
+    m.group.visible = true;
+  });
+  // Muted strings: an × just behind the nut.
+  pools.upcoming.forEach((m, k) => {
+    const s = overlay.muted[k];
+    if (s === undefined) {
+      m.group.visible = false;
+      return;
+    }
+    const x = -0.16;
+    m.group.position.set(x, stringHeight(0, L) + 0.02, stringOffset(s, stringCount, x, L));
+    m.ball.visible = false;
+    m.ring.visible = false;
+    setLabel(m, "×", "#8c9099", null);
+    m.label.visible = true;
+    m.group.visible = true;
+  });
+  debugFrame.time = clockNow;
+  debugFrame.markers = markers;
+  debugFrame.overlay = true;
+  debugFrame.frames++;
+}
 
 function placeMarker(m: Marker, n: TimelineNote, fret: number, stringCount: number, L: number, lift: number) {
   const x = fretToX(fret, L);

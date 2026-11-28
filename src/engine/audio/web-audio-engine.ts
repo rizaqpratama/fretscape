@@ -1,0 +1,236 @@
+import { midiToFrequency } from "../music/pitch";
+import type { ScheduledNote } from "../playback/transport";
+import type { AudioEngine } from "./audio-engine";
+import { renderPluck } from "./karplus-strong";
+
+interface Voice {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+  startAt: number;
+}
+
+const BUFFER_SECONDS = 3.5;
+
+/**
+ * Web Audio implementation: Karplus-Strong buffers per pitch, one source node per note
+ * (precisely cancellable), oscillator clicks for the metronome.
+ *
+ * Before the first user gesture there is no AudioContext; `now()` then falls back to
+ * `performance.now()` so the UI clock still works, and nothing is audible.
+ */
+export class WebAudioGuitarEngine implements AudioEngine {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private clickBus: GainNode | null = null;
+  private readonly trackBuses = new Map<string, GainNode>();
+  private readonly trackGains = new Map<string, number>();
+  private readonly buffers = new Map<number, AudioBuffer>();
+  private readonly pending = new Set<number>();
+  private voices: Voice[] = [];
+  private masterVolume = 0.8;
+  private failed = false;
+  readonly stats = { scheduledNotes: 0, scheduledClicks: 0 };
+
+  get available(): boolean {
+    return this.ctx !== null && this.ctx.state !== "closed";
+  }
+
+  async resume(): Promise<void> {
+    if (!this.ctx && !this.failed) {
+      try {
+        const Ctor =
+          globalThis.AudioContext ??
+          (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctor) throw new Error("Web Audio is not supported in this browser.");
+        this.ctx = new Ctor({ latencyHint: "interactive" });
+        this.buildGraph(this.ctx);
+        for (const midi of this.pending) this.render(midi);
+        this.pending.clear();
+      } catch (e) {
+        this.failed = true;
+        console.warn("[fretscape] audio unavailable, continuing silently:", e);
+        return;
+      }
+    }
+    if (this.ctx && this.ctx.state === "suspended") await this.ctx.resume();
+  }
+
+  /**
+   * The clock. Callers must not switch clocks mid-playback; the controller calls
+   * `resume()` before the first `play()`, so playback always runs on the audio clock.
+   */
+  now(): number {
+    return this.ctx ? this.ctx.currentTime : performance.now() / 1000;
+  }
+
+  outputLatency(): number {
+    if (!this.ctx) return 0;
+    const out = (this.ctx as AudioContext & { outputLatency?: number }).outputLatency;
+    return (typeof out === "number" && out > 0 ? out : 0) + (this.ctx.baseLatency || 0);
+  }
+
+  prepare(midiNotes: Iterable<number>): void {
+    for (const m of midiNotes) {
+      if (this.buffers.has(m)) continue;
+      if (this.ctx) this.render(m);
+      else this.pending.add(m);
+    }
+  }
+
+  scheduleNote({ note, startAt, releaseAt, glide }: ScheduledNote): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const buffer = this.buffers.get(note.midi) ?? this.render(note.midi);
+    const bus = this.busFor(note.trackId);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = ctx.createGain();
+    src.connect(gain).connect(bus);
+
+    const t0 = Math.max(startAt, ctx.currentTime);
+    const level = 0.32 * note.velocity * (note.audio.softAttack ? 0.6 : 1);
+    if (note.audio.softAttack) {
+      // No pick attack: ramp in over a few ms to remove the pluck transient.
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(level, t0 + 0.012);
+    } else {
+      gain.gain.setValueAtTime(level, t0);
+    }
+    let release = Math.max(releaseAt, t0 + 0.03);
+    if (note.audio.damped) release = Math.min(release, t0 + 0.18);
+    gain.gain.setTargetAtTime(0, release, 0.035);
+
+    if (glide && glide.endAt > glide.startAt) {
+      const ratio = Math.pow(2, (glide.toMidi - note.midi) / 12);
+      src.playbackRate.setValueAtTime(1, Math.max(glide.startAt, t0));
+      src.playbackRate.exponentialRampToValueAtTime(ratio, Math.max(glide.endAt, t0 + 0.01));
+    }
+    src.start(t0);
+    src.stop(release + 0.3);
+    const voice: Voice = { src, gain, startAt: t0 };
+    this.voices.push(voice);
+    src.onended = () => {
+      gain.disconnect();
+      this.voices = this.voices.filter((v) => v !== voice);
+    };
+    this.stats.scheduledNotes++;
+  }
+
+  scheduleClick(at: number, accent: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.clickBus) return;
+    const t0 = Math.max(at, ctx.currentTime);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(accent ? 1760 : 1175, t0);
+    gain.gain.setValueAtTime(0, t0);
+    gain.gain.linearRampToValueAtTime(accent ? 0.5 : 0.32, t0 + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.06);
+    osc.connect(gain).connect(this.clickBus);
+    osc.start(t0);
+    osc.stop(t0 + 0.08);
+    const voice: Voice = { src: osc as unknown as AudioBufferSourceNode, gain, startAt: t0 };
+    this.voices.push(voice);
+    osc.onended = () => {
+      gain.disconnect();
+      this.voices = this.voices.filter((v) => v !== voice);
+    };
+    this.stats.scheduledClicks++;
+  }
+
+  cancelFrom(at: number): void {
+    const keep: Voice[] = [];
+    for (const v of this.voices) {
+      if (v.startAt >= at - 1e-4) {
+        try {
+          v.src.onended = null;
+          v.src.stop();
+        } catch {
+          /* already stopped */
+        }
+        v.gain.disconnect();
+      } else keep.push(v);
+    }
+    this.voices = keep;
+  }
+
+  releaseAll(at: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = Math.max(at, ctx.currentTime);
+    for (const v of this.voices) {
+      const g = v.gain.gain as AudioParam & { cancelAndHoldAtTime?: (t: number) => AudioParam };
+      if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t);
+      else g.cancelScheduledValues(t);
+      g.setTargetAtTime(0, t, 0.015);
+      try {
+        v.src.stop(t + 0.12);
+      } catch {
+        /* already stopped */
+      }
+    }
+  }
+
+  setTrackGain(trackId: string, gain: number): void {
+    this.trackGains.set(trackId, gain);
+    const bus = this.trackBuses.get(trackId);
+    if (bus && this.ctx) bus.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.01);
+  }
+
+  setMasterVolume(volume: number): void {
+    this.masterVolume = volume;
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.02);
+  }
+
+  dispose(): void {
+    this.cancelFrom(-Infinity);
+    void this.ctx?.close();
+    this.ctx = null;
+    this.trackBuses.clear();
+    this.buffers.clear();
+  }
+
+  // ── internals ────────────────────────────────────────────────────────────
+
+  private buildGraph(ctx: AudioContext): void {
+    this.master = ctx.createGain();
+    this.master.gain.value = this.masterVolume;
+    // Gentle "body": low-mid warmth, tamed highs, a limiter-ish compressor.
+    const body = ctx.createBiquadFilter();
+    body.type = "peaking";
+    body.frequency.value = 220;
+    body.Q.value = 0.9;
+    body.gain.value = 3;
+    const tone = ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.frequency.value = 6500;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -12;
+    comp.ratio.value = 4;
+    this.master.connect(body).connect(tone).connect(comp).connect(ctx.destination);
+    this.clickBus = ctx.createGain();
+    this.clickBus.gain.value = 0.8;
+    this.clickBus.connect(comp);
+  }
+
+  private busFor(trackId: string): GainNode {
+    let bus = this.trackBuses.get(trackId);
+    if (!bus) {
+      bus = this.ctx!.createGain();
+      bus.gain.value = this.trackGains.get(trackId) ?? 1;
+      bus.connect(this.master!);
+      this.trackBuses.set(trackId, bus);
+    }
+    return bus;
+  }
+
+  private render(midi: number): AudioBuffer {
+    const ctx = this.ctx!;
+    const data = renderPluck(midiToFrequency(midi), ctx.sampleRate, BUFFER_SECONDS, { seed: midi * 7919 + 1 });
+    const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
+    buffer.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
+    this.buffers.set(midi, buffer);
+    return buffer;
+  }
+}

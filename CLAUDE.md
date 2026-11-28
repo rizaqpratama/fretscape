@@ -1,0 +1,34 @@
+@AGENTS.md
+
+# Fretscape: notes for coding agents
+
+Read `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before changing engine code.
+
+## Ground rules
+- **One clock.** Never add `setInterval`/`Date.now()`-based musical timing or a second transport.
+  Everything time-related goes through `Transport` (`src/engine/playback/transport.ts`) via
+  `PlaybackController`; visuals use `controller.visualPosition()`.
+- **Engine is pure TS.** `src/engine/**` must not import React, Three.js, alphaTab or the DOM
+  (only `engine/audio/web-audio-engine.ts` touches Web Audio). Keep new domain logic there, with tests.
+- **Song model invariants** (`src/engine/music/schema.ts`): string index 0 = highest string;
+  `fret` is physical (capo included); `midiNote === tuning[string] + fret` (except harmonics);
+  ties are merged at import.
+- **Parsers only produce `Song`s.** Nothing downstream may depend on alphaTab types.
+- **Per-frame work is imperative.** `useFrame`/`requestAnimationFrame` mutate refs and Three.js
+  objects; do not set React state per frame. Hold mutable scene objects in refs (React Compiler lint).
+- **Honest UI.** No control may look functional unless it is. Planned features are disabled and
+  labelled with their phase. Technique support levels live in `engine/techniques/registry.ts`.
+- **Original content only** for demos and fixtures. Regenerate GP fixtures with `npm run fixtures`.
+
+## Workflow
+- After each change: `npm run check` (typecheck + lint + unit tests). Before finishing UI work:
+  `npm run e2e`. Fix lint instead of disabling rules.
+- `.npmrc` has `legacy-peer-deps=true` (npm arborist bug with vitest 4).
+- This Next.js version differs from older ones; read `node_modules/next/dist/docs/` first.
+- e2e tests read the read-only `window.__fretscape` handle (see `components/workspace/workspace.tsx`).
+- Record notable decisions in `docs/DECISIONS.md` and update `docs/ROADMAP.md`.
+
+## Layout
+`src/engine` (music, fretboard, playback, audio, techniques) · `src/parsers` · `src/storage` ·
+`src/stores` (Zustand + controller singleton) · `src/features/player` · `src/components`
+(ui, workspace, fretboard, tablature, transport) · `src/tests` (unit + fixtures) · `e2e/`.

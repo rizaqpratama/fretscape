@@ -1,26 +1,69 @@
 @import "tailwindcss";
 
+/* Fretscape is a dark workstation UI (desktop-first, like a DAW). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --background: #121315;
+  --panel: #17181b;
+  --panel-2: #1d1f23;
+  --panel-3: #25282d;
+  --border: #2c2f35;
+  --foreground: #e7e8ea;
+  --muted: #8c9099;
+  --accent: #f2a33a;
+  --accent-foreground: #1a1206;
+  --accent-2: #4fb8c9;
+  --danger: #e5584f;
+  --ring: #f2a33a;
+
+  /* String colours, high e → low E (index 0..5). */
+  --string-0: #ff6b6b;
+  --string-1: #ffb347;
+  --string-2: #ffe066;
+  --string-3: #6bdc8b;
+  --string-4: #5ec8ff;
+  --string-5: #b18cff;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-panel-3: var(--panel-3);
+  --color-border: var(--border);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-2: var(--accent-2);
+  --color-danger: var(--danger);
+  --color-ring: var(--ring);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  height: 100%;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--panel-3) transparent;
+}
+
+/* Tab note highlight, toggled imperatively for performance. */
+.tab-note.is-active rect {
+  fill: var(--accent);
+}
+.tab-note.is-active text {
+  fill: var(--accent-foreground);
+  font-weight: 700;
 }

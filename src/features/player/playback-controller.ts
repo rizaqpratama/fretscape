@@ -1,0 +1,194 @@
+import type { AudioEngine } from "@/engine/audio/audio-engine";
+import { WebAudioGuitarEngine } from "@/engine/audio/web-audio-engine";
+import type { Song } from "@/engine/music/schema";
+import { NoteIndex } from "@/engine/playback/note-index";
+import { compileTimeline, measureAtTime, type Timeline } from "@/engine/playback/timeline";
+import { Transport, type TransportPosition, type TransportStatus } from "@/engine/playback/transport";
+import { createTicker } from "@/lib/ticker";
+
+export interface MixState {
+  mutedTrackIds: readonly string[];
+  soloTrackIds: readonly string[];
+}
+
+/**
+ * Owns the one Transport, the AudioEngine and the compiled Timeline. UI code talks to this
+ * object; it never creates clocks of its own.
+ */
+export class PlaybackController {
+  readonly engine: AudioEngine;
+  private transport: Transport;
+  private timeline: Timeline;
+  private indexes = new Map<string, NoteIndex>();
+  private stopTicker: (() => void) | null = null;
+  private mix: MixState = { mutedTrackIds: [], soloTrackIds: [] };
+  private statusListeners = new Set<(s: TransportStatus) => void>();
+
+  constructor(song: Song, engine: AudioEngine = new WebAudioGuitarEngine()) {
+    this.engine = engine;
+    this.timeline = compileTimeline(song);
+    this.transport = new Transport(this.timeline, engine);
+    this.transport.onStatusChange((s) => this.handleStatus(s));
+    this.rebuildIndexes();
+    this.prepareAudio();
+  }
+
+  // ── song ──────────────────────────────────────────────────────────────────
+
+  load(song: Song): void {
+    this.timeline = compileTimeline(song);
+    this.transport.setTimeline(this.timeline);
+    this.rebuildIndexes();
+    this.prepareAudio();
+    this.applyMix();
+  }
+
+  get currentTimeline(): Timeline {
+    return this.timeline;
+  }
+
+  noteIndex(trackId: string): NoteIndex | undefined {
+    return this.indexes.get(trackId);
+  }
+
+  // ── transport ─────────────────────────────────────────────────────────────
+
+  get status(): TransportStatus {
+    return this.transport.status;
+  }
+
+  onStatusChange(cb: (s: TransportStatus) => void): () => void {
+    this.statusListeners.add(cb);
+    return () => this.statusListeners.delete(cb);
+  }
+
+  /** Must be called from a user gesture (click / key press) so audio may start. */
+  async play(): Promise<void> {
+    await this.engine.resume();
+    this.transport.play();
+  }
+
+  pause(): void {
+    this.transport.pause();
+  }
+
+  stop(): void {
+    this.transport.stop();
+  }
+
+  async togglePlay(): Promise<void> {
+    if (this.transport.status === "playing") this.pause();
+    else await this.play();
+  }
+
+  seek(time: number): void {
+    this.transport.seek(time);
+  }
+
+  seekMeasure(index: number): void {
+    const m = this.timeline.measures[Math.max(0, Math.min(index, this.timeline.measures.length - 1))];
+    if (m) this.transport.seek(m.start);
+  }
+
+  stepMeasure(delta: number): void {
+    const cur = measureAtTime(this.timeline, this.position().time);
+    // "Previous" from inside a measure goes to its start first, like most players.
+    const pos = this.position().time;
+    if (delta < 0 && pos - cur.start > 0.25) this.seekMeasure(cur.index);
+    else this.seekMeasure(cur.index + delta);
+  }
+
+  setSpeed(speed: number): void {
+    this.transport.setSpeed(speed);
+  }
+
+  setMetronome(on: boolean): void {
+    this.transport.setMetronome(on);
+  }
+
+  setCountIn(on: boolean): void {
+    this.transport.setCountIn(on);
+  }
+
+  /** Inclusive measure range, or null to clear. */
+  setLoopMeasures(range: { startMeasure: number; endMeasure: number } | null, enabled: boolean): void {
+    if (!range) {
+      this.transport.setLoop(null, false);
+      return;
+    }
+    const a = this.timeline.measures[range.startMeasure];
+    const b = this.timeline.measures[range.endMeasure];
+    if (!a || !b) {
+      this.transport.setLoop(null, false);
+      return;
+    }
+    this.transport.setLoop({ start: a.start, end: b.end }, enabled);
+  }
+
+  setMasterVolume(v: number): void {
+    this.engine.setMasterVolume(v);
+  }
+
+  setMix(mix: MixState): void {
+    this.mix = mix;
+    this.applyMix();
+  }
+
+  isAudible(trackId: string): boolean {
+    const { mutedTrackIds, soloTrackIds } = this.mix;
+    if (soloTrackIds.length > 0) return soloTrackIds.includes(trackId);
+    return !mutedTrackIds.includes(trackId);
+  }
+
+  // ── time ──────────────────────────────────────────────────────────────────
+
+  /** Scheduling position (what is being sent to the audio hardware now). */
+  position(): TransportPosition {
+    return this.transport.position();
+  }
+
+  /** What the listener hears right now: compensates output latency. Use for all visuals. */
+  visualPosition(): TransportPosition {
+    return this.transport.position(this.engine.now() - this.engine.outputLatency());
+  }
+
+  get speed(): number {
+    return this.transport.speed;
+  }
+
+  /** Keep the scheduler fed from the animation loop too (cheap, idempotent). */
+  pump(): void {
+    this.transport.pump();
+  }
+
+  dispose(): void {
+    this.transport.stop();
+    this.stopTicker?.();
+    this.engine.dispose();
+  }
+
+  // ── internals ─────────────────────────────────────────────────────────────
+
+  private handleStatus(s: TransportStatus): void {
+    if (s === "playing" && !this.stopTicker) {
+      this.stopTicker = createTicker(() => this.transport.pump());
+    } else if (s !== "playing" && this.stopTicker) {
+      this.stopTicker();
+      this.stopTicker = null;
+    }
+    for (const l of this.statusListeners) l(s);
+  }
+
+  private applyMix(): void {
+    this.transport.setAudibleFilter((id) => this.isAudible(id));
+    for (const t of this.timeline.song.tracks) this.engine.setTrackGain(t.id, this.isAudible(t.id) ? 1 : 0);
+  }
+
+  private rebuildIndexes(): void {
+    this.indexes = new Map([...this.timeline.byTrack].map(([id, notes]) => [id, new NoteIndex(notes)]));
+  }
+
+  private prepareAudio(): void {
+    this.engine.prepare(new Set(this.timeline.notes.map((n) => n.midi)));
+  }
+}

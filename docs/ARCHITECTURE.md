@@ -1,0 +1,113 @@
+# Architecture
+
+## Layers
+
+```
+┌─────────────────────────────── UI (React, Next.js App Router, client-only) ──────────┐
+│ components/workspace  toolbar · sidebar · transport · dialogs                         │
+│ components/fretboard  R3F scene (procedural neck, markers, strings, cameras)          │
+│ components/tablature  SVG tab + imperatively-updated cursor                           │
+├──────────────────────────────── State (Zustand) ─────────────────────────────────────┤
+│ stores/project-store   song, track selection, practice settings, view settings        │
+│ stores/player          bridges store → PlaybackController (one instance)              │
+├──────────────────────────────── Engine (pure TypeScript, no React) ──────────────────┤
+│ engine/music       schema (Zod), pitch, tempo map, measures, fretscript DSL           │
+│ engine/fretboard   fret geometry, tuning, string/fret ↔ pitch mapping                 │
+│ engine/playback    compile timeline · Transport (clock + scheduler) · NoteIndex       │
+│ engine/audio       AudioEngine interface · WebAudioGuitarEngine (Karplus-Strong)      │
+│ engine/techniques  technique registry (musical/visual/audio/education metadata)      │
+├──────────────────────────────── I/O ─────────────────────────────────────────────────┤
+│ parsers/guitar-pro   alphaTab Score → normalized Song                                 │
+│ parsers/json         Fretscape project files (Zod-validated, versioned)              │
+│ storage/             IndexedDB (idb) project repository                               │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Rules:
+
+- `engine/*` never imports React, Three.js, alphaTab or the DOM (the Web Audio engine
+  is the one exception, isolated in `engine/audio/web-audio-engine.ts`).
+- Parsers produce a `Song`; nothing downstream knows which format it came from.
+- Rendering reads time; it never advances time.
+
+## Normalized song model (`engine/music/schema.ts`)
+
+Zod schemas are the source of truth; TypeScript types are inferred from them.
+
+- `Song` — `ticksPerQuarterNote`, `tempoMap[]`, `timeSignatures[]`, `measures[]`,
+  `tracks[]`, `source`, `schemaVersion`.
+- `Track` — `tuning` (MIDI numbers, **index 0 = highest-pitched string**, i.e. the top
+  line of tab), `capo`, `fretCount`, `instrument`, `notes[]`.
+- `NoteEvent` — `string` (index into `tuning`), `fret` (**physical fret from the nut**;
+  capo already included), `midiNote`, `startTick`, `durationTicks`, `velocity`,
+  `techniques[]`, optional `finger`, `pickingDirection`, `tuplet`, `grace`.
+  Invariant: `midiNote === tuning[string] + fret` for non-harmonic notes.
+- Ties are merged at import time into one longer note.
+- `Measure` keeps `repeatStart` / `repeatCount` so repeat expansion can be added
+  without re-importing; Phase 1 plays repeats through once (importer warns).
+
+## Time
+
+```
+tick ──TempoMap──▶ songSeconds ──÷ speed──▶ audioSeconds (AudioContext.currentTime)
+```
+
+- `TempoMap` converts tick ↔ song seconds piecewise across tempo events (O(log n)).
+- `compileTimeline(song)` produces per-track `TimelineNote`s in song seconds, with
+  per-string monophony (a new note on a string ends the previous one) and audio hints
+  for legato slides / hammer-ons / pull-offs.
+- `Transport` owns **the** playhead. Its only notion of "now" is `clock.now()`, which in
+  the app is `AudioContext.currentTime`. Position while playing:
+
+  ```
+  raw  = anchorSong + (now − anchorAudio) × speed
+  pos  = raw < loopEnd ? raw : loopStart + (raw − loopEnd) mod (loopEnd − loopStart)
+  ```
+
+  Speed changes, seeks and loop edits re-anchor; audio scheduled ahead is cancelled
+  and rescheduled, so position never jumps.
+- **Scheduling** uses the "two clocks" pattern: a coarse timer (Web Worker interval,
+  25 ms; immune to most background-tab throttling) calls `transport.pump()`, which
+  schedules every note / click whose start falls in `[scheduledUntil, now + 120 ms)` at
+  its exact audio time. Loop wrap splits the window into contiguous song intervals, so
+  boundary notes are scheduled exactly once.
+- **Count-in** is just negative raw time before the start position; clicks are emitted
+  from the same scheduler.
+- **Visual time** = `currentTime − outputLatency`, so what you see matches what you hear.
+
+## Rendering
+
+- The fretboard scene is procedural (no model files). Fret `n` sits at
+  `scaleLength × (1 − 2^(−n/12))`; strings taper linearly from nut to bridge spacing.
+- Per frame, `useFrame` asks the `NoteIndex` for active + upcoming notes of the selected
+  track and updates a fixed pool of marker objects. No React re-render per frame.
+- Strings are cylinders with a vertex-shader standing wave between the fretted point
+  and the bridge, excited on note start and decaying exponentially.
+- Labels are canvas-generated sprite textures (no runtime font downloads).
+- The tab is SVG laid out once per song/track/width; the cursor and active-note
+  highlighting are updated imperatively from `requestAnimationFrame`.
+
+## Audio
+
+`AudioEngine` (interface) — `resume`, `now`, `outputLatency`, `prepare(pitches)`,
+`scheduleNote`, `scheduleClick`, `cancelFrom`, `releaseAll`, `setTrackGain`,
+`setMasterVolume`. The Phase 1 implementation synthesizes plucked-string tones with
+Karplus-Strong into cached `AudioBuffer`s (one per pitch), plays each note as its own
+`AudioBufferSourceNode` (so future notes can be cancelled precisely), glides
+`playbackRate` for slides, and plays metronome clicks with short oscillator bursts.
+alphaTab's synth or a sample-based engine can be dropped in behind the same interface.
+
+## Persistence
+
+`storage/project-repository.ts` stores `Project { id, name, song, settings, updatedAt }`
+in IndexedDB. Everything read back is validated with Zod; `schemaVersion` allows
+migrations. JSON export/import uses the same schema.
+
+## Testing
+
+- Vitest unit tests for all engine modules (theory, geometry, mapping, tempo map,
+  measures, transport scheduling/looping, parsers, persistence with fake-indexeddb).
+- The Guitar Pro fixture is generated from original alphaTex by alphaTab's GP7 exporter
+  (`scripts/make-fixtures.mjs`), so it is original and reproducible.
+- Playwright e2e drives the real app; the app exposes a read-only `window.__fretscape`
+  debug handle (position, active notes) so sync can be asserted without pixel diffing.

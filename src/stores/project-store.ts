@@ -1,0 +1,356 @@
+"use client";
+
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import { createDemoSong } from "@/engine/music/demo-songs";
+import type { Song } from "@/engine/music/schema";
+import type { TransportStatus } from "@/engine/playback/transport";
+import { parseScoreBytes } from "@/parsers/guitar-pro";
+import {
+  defaultPracticeSettings,
+  newProjectId,
+  parseProjectFile,
+  serializeProject,
+  type PracticeSettings,
+  type Project,
+} from "@/storage/project";
+import { projectRepository } from "@/storage/project-repository";
+import { getController } from "./player";
+
+export type ViewMode = "neck3d" | "flat2d" | "player" | "instructor" | "highway";
+export type LabelMode = "fret" | "note" | "finger";
+
+export interface ViewSettings {
+  viewMode: ViewMode;
+  leftHanded: boolean;
+  labelMode: LabelMode;
+  showUpcoming: boolean;
+  upcomingSeconds: number;
+  stringVibration: boolean;
+  /** Frets drawn on the 3D neck. */
+  visibleFrets: number;
+}
+
+export const DEFAULT_VIEW: ViewSettings = {
+  viewMode: "neck3d",
+  leftHanded: false,
+  labelMode: "fret",
+  showUpcoming: true,
+  upcomingSeconds: 1.5,
+  stringVibration: true,
+  visibleFrets: 22,
+};
+
+export interface Notice {
+  kind: "info" | "warning" | "error";
+  message: string;
+}
+
+interface State {
+  projectId: string | null;
+  projectName: string;
+  createdAt: number;
+  song: Song;
+  settings: PracticeSettings;
+  dirty: boolean;
+  status: TransportStatus;
+  notices: Notice[];
+  busy: boolean;
+  view: ViewSettings;
+  /** Loop selection anchor for shift-click range selection. */
+  selectionAnchor: number | null;
+}
+
+interface Actions {
+  init(): () => void;
+  // transport
+  togglePlay(): Promise<void>;
+  stop(): void;
+  seekMeasure(i: number): void;
+  stepMeasure(delta: number): void;
+  setSpeed(speed: number): void;
+  setMetronome(on: boolean): void;
+  setCountIn(on: boolean): void;
+  setMasterVolume(v: number): void;
+  // loop
+  selectMeasure(i: number, extend: boolean): void;
+  setLoopRange(startMeasure: number, endMeasure: number): void;
+  setLoopEnabled(on: boolean): void;
+  clearLoop(): void;
+  // tracks
+  selectTrack(id: string): void;
+  toggleMute(id: string): void;
+  toggleSolo(id: string): void;
+  retuneTrack(id: string, tuning: number[]): void;
+  setCapo(id: string, capo: number): string | null;
+  // files & projects
+  importFile(file: File): Promise<void>;
+  loadDemo(): void;
+  saveProject(name?: string): Promise<void>;
+  openProject(id: string): Promise<void>;
+  exportProjectJson(): { fileName: string; text: string };
+  setProjectName(name: string): void;
+  dismissNotice(i: number): void;
+  setView(patch: Partial<ViewSettings>): void;
+}
+
+export type ProjectStore = State & Actions;
+
+function applySettingsToController(settings: PracticeSettings) {
+  const c = getController();
+  c.setSpeed(settings.speed);
+  c.setMetronome(settings.metronome);
+  c.setCountIn(settings.countIn);
+  c.setMasterVolume(settings.masterVolume);
+  c.setMix({ mutedTrackIds: settings.mutedTrackIds, soloTrackIds: settings.soloTrackIds });
+  c.setLoopMeasures(settings.loop, settings.loopEnabled);
+}
+
+export const useProjectStore = create<ProjectStore>()(
+  persist(
+    (set, get) => {
+      const patchSettings = (patch: Partial<PracticeSettings>) => {
+        set((s) => ({ settings: { ...s.settings, ...patch }, dirty: true }));
+      };
+      const notify = (n: Notice) => set((s) => ({ notices: [...s.notices.slice(-3), n] }));
+
+      const loadSong = (song: Song, settings: PracticeSettings, meta: Partial<State>) => {
+        const c = getController();
+        c.load(song);
+        applySettingsToController(settings);
+        set({ song, settings, status: c.status, selectionAnchor: null, ...meta });
+      };
+
+      const demo = createDemoSong();
+      return {
+        projectId: null,
+        projectName: demo.title,
+        createdAt: Date.now(),
+        song: demo,
+        settings: defaultPracticeSettings(demo),
+        dirty: false,
+        status: "stopped",
+        notices: [],
+        busy: false,
+        view: DEFAULT_VIEW,
+        selectionAnchor: null,
+
+        init() {
+          const c = getController();
+          // The controller is created with the demo song; sync it with whatever is in the store.
+          if (c.currentTimeline.song !== get().song) c.load(get().song);
+          applySettingsToController(get().settings);
+          return c.onStatusChange((status) => set({ status }));
+        },
+
+        async togglePlay() {
+          await getController().togglePlay();
+        },
+        stop() {
+          getController().stop();
+        },
+        seekMeasure(i) {
+          getController().seekMeasure(i);
+        },
+        stepMeasure(delta) {
+          getController().stepMeasure(delta);
+        },
+        setSpeed(speed) {
+          getController().setSpeed(speed);
+          patchSettings({ speed: getController().speed });
+        },
+        setMetronome(on) {
+          getController().setMetronome(on);
+          patchSettings({ metronome: on });
+        },
+        setCountIn(on) {
+          getController().setCountIn(on);
+          patchSettings({ countIn: on });
+        },
+        setMasterVolume(v) {
+          getController().setMasterVolume(v);
+          patchSettings({ masterVolume: v });
+        },
+
+        selectMeasure(i, extend) {
+          const anchor = get().selectionAnchor;
+          if (extend && anchor !== null) {
+            get().setLoopRange(Math.min(anchor, i), Math.max(anchor, i));
+          } else {
+            set({ selectionAnchor: i });
+            getController().seekMeasure(i);
+          }
+        },
+        setLoopRange(startMeasure, endMeasure) {
+          const loop = { startMeasure, endMeasure };
+          getController().setLoopMeasures(loop, true);
+          patchSettings({ loop, loopEnabled: true });
+        },
+        setLoopEnabled(on) {
+          const { loop } = get().settings;
+          if (on && !loop) {
+            // No range yet: loop the measure under the playhead.
+            const t = getController().position().time;
+            const m = getController().currentTimeline.measures.find((x) => t >= x.start && t < x.end) ??
+              getController().currentTimeline.measures[0]!;
+            get().setLoopRange(m.index, m.index);
+            return;
+          }
+          getController().setLoopMeasures(loop, on);
+          patchSettings({ loopEnabled: on && !!loop });
+        },
+        clearLoop() {
+          getController().setLoopMeasures(null, false);
+          patchSettings({ loop: null, loopEnabled: false });
+          set({ selectionAnchor: null });
+        },
+
+        selectTrack(id) {
+          patchSettings({ selectedTrackId: id });
+        },
+        toggleMute(id) {
+          const s = get().settings;
+          const mutedTrackIds = s.mutedTrackIds.includes(id)
+            ? s.mutedTrackIds.filter((x) => x !== id)
+            : [...s.mutedTrackIds, id];
+          getController().setMix({ mutedTrackIds, soloTrackIds: s.soloTrackIds });
+          patchSettings({ mutedTrackIds });
+        },
+        toggleSolo(id) {
+          const s = get().settings;
+          const soloTrackIds = s.soloTrackIds.includes(id)
+            ? s.soloTrackIds.filter((x) => x !== id)
+            : [...s.soloTrackIds, id];
+          getController().setMix({ mutedTrackIds: s.mutedTrackIds, soloTrackIds });
+          patchSettings({ soloTrackIds });
+        },
+        retuneTrack(id, tuning) {
+          const song = get().song;
+          const next: Song = {
+            ...song,
+            tracks: song.tracks.map((t) => {
+              if (t.id !== id) return t;
+              if (tuning.length !== t.tuning.length) throw new Error("Tuning must keep the same number of strings");
+              return {
+                ...t,
+                tuning: [...tuning],
+                notes: t.notes.map((n) => ({ ...n, midiNote: tuning[n.string]! + n.fret })),
+              };
+            }),
+          };
+          loadSong(next, get().settings, { dirty: true });
+        },
+        setCapo(id, capo) {
+          const song = get().song;
+          const track = song.tracks.find((t) => t.id === id);
+          if (!track) return "Track not found.";
+          const minFret = track.notes.reduce((m, n) => Math.min(m, n.fret), Infinity);
+          if (capo > minFret) {
+            return `This track plays fret ${minFret} (or open strings), so a capo above fret ${minFret} would make it unplayable.`;
+          }
+          const next: Song = { ...song, tracks: song.tracks.map((t) => (t.id === id ? { ...t, capo } : t)) };
+          loadSong(next, get().settings, { dirty: true });
+          return null;
+        },
+
+        async importFile(file) {
+          set({ busy: true });
+          try {
+            const lower = file.name.toLowerCase();
+            if (lower.endsWith(".json") || lower.endsWith(".fretscape")) {
+              const project = parseProjectFile(await file.text());
+              loadSong(project.song, project.settings, {
+                projectId: null,
+                projectName: project.name,
+                createdAt: Date.now(),
+                dirty: true,
+              });
+              notify({ kind: "info", message: `Imported project "${project.name}". Save to keep it in this browser.` });
+              return;
+            }
+            const { song, warnings } = await parseScoreBytes(new Uint8Array(await file.arrayBuffer()), file.name);
+            loadSong(song, defaultPracticeSettings(song), {
+              projectId: null,
+              projectName: song.title,
+              createdAt: Date.now(),
+              dirty: true,
+            });
+            notify({ kind: "info", message: `Imported "${song.title}" (${song.tracks.length} track${song.tracks.length === 1 ? "" : "s"}).` });
+            for (const w of warnings) notify({ kind: "warning", message: w });
+          } catch (e) {
+            notify({ kind: "error", message: e instanceof Error ? e.message : "Import failed." });
+          } finally {
+            set({ busy: false });
+          }
+        },
+        loadDemo() {
+          const song = createDemoSong();
+          loadSong(song, defaultPracticeSettings(song), {
+            projectId: null,
+            projectName: song.title,
+            createdAt: Date.now(),
+            dirty: false,
+          });
+        },
+        async saveProject(name) {
+          const s = get();
+          const project: Project = {
+            id: s.projectId ?? newProjectId(),
+            name: (name ?? s.projectName).trim() || s.song.title,
+            createdAt: s.createdAt,
+            updatedAt: Date.now(),
+            song: s.song,
+            settings: s.settings,
+          };
+          try {
+            const saved = await projectRepository().save(project);
+            set({ projectId: saved.id, projectName: saved.name, dirty: false });
+            notify({ kind: "info", message: `Saved "${saved.name}".` });
+          } catch (e) {
+            notify({ kind: "error", message: `Could not save: ${e instanceof Error ? e.message : String(e)}` });
+          }
+        },
+        async openProject(id) {
+          try {
+            const p = await projectRepository().load(id);
+            loadSong(p.song, p.settings, { projectId: p.id, projectName: p.name, createdAt: p.createdAt, dirty: false });
+          } catch (e) {
+            notify({ kind: "error", message: e instanceof Error ? e.message : "Could not open project." });
+          }
+        },
+        exportProjectJson() {
+          const s = get();
+          const project: Project = {
+            id: s.projectId ?? newProjectId(),
+            name: s.projectName,
+            createdAt: s.createdAt,
+            updatedAt: Date.now(),
+            song: s.song,
+            settings: s.settings,
+          };
+          const safe = s.projectName.replace(/[^\w\- ]+/g, "").trim() || "project";
+          return { fileName: `${safe}.fretscape.json`, text: serializeProject(project) };
+        },
+        setProjectName(name) {
+          set({ projectName: name, dirty: true });
+        },
+        dismissNotice(i) {
+          set((s) => ({ notices: s.notices.filter((_, idx) => idx !== i) }));
+        },
+        setView(patch) {
+          set((s) => ({ view: { ...s.view, ...patch } }));
+        },
+      };
+    },
+    {
+      name: "fretscape:view",
+      version: 1,
+      // Only per-user view preferences live in localStorage; projects live in IndexedDB.
+      partialize: (s) => ({ view: s.view }),
+      merge: (persisted, current) => ({
+        ...current,
+        view: { ...DEFAULT_VIEW, ...((persisted as { view?: Partial<ViewSettings> } | undefined)?.view ?? {}) },
+      }),
+    },
+  ),
+);

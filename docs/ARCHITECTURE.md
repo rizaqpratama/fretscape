@@ -16,8 +16,10 @@
 │ engine/playback    compile timeline · Transport (clock + scheduler) · NoteIndex       │
 │ engine/audio       AudioEngine interface · WebAudioGuitarEngine (Karplus-Strong)      │
 │ engine/techniques  technique registry (musical/visual/audio/education metadata)      │
+│ engine/fingering   voicings · DP optimizer · track application · alternatives          │
 ├──────────────────────────────── I/O ─────────────────────────────────────────────────┤
 │ parsers/guitar-pro   alphaTab Score → normalized Song                                 │
+│ parsers/midi         own SMF reader/writer → fingering optimizer → Song               │
 │ parsers/json         Fretscape project files (Zod-validated, versioned)              │
 │ storage/             IndexedDB (idb) project repository                               │
 └──────────────────────────────────────────────────────────────────────────────────────┘
@@ -96,6 +98,22 @@ Karplus-Strong into cached `AudioBuffer`s (one per pitch), plays each note as it
 `AudioBufferSourceNode` (so future notes can be cancelled precisely), glides
 `playbackRate` for slides, and plays metronome clicks with short oscillator bursts.
 alphaTab's synth or a sample-based engine can be dropped in behind the same interface.
+
+## Fingering (`engine/fingering`)
+
+```
+track notes ─group by onset─▶ FingeringEvent[] ─enumerateVoicings─▶ voicings (distinct strings,
+fits a hand span) ─handStates─▶ (voicing, index-finger fret, fingers, static cost)
+─forward DP─▶ optimum   ─backward DP─▶ best full-path cost through every state ─▶ alternatives
+```
+
+- Static cost: stretches, finger effort (pinky > ring > middle > index), barres, position height,
+  open-string preference, optional anchor position.
+- Transition cost: hand shift (base + per fret, halved across rests), string jumps in single-note
+  lines, re-fingering a repeated pitch, cutting off a string that is still ringing.
+- Locked notes (explicit tab, or legato-connected notes in reposition mode) have one position;
+  the optimizer only chooses their fingers.
+- See DECISIONS D13–D16 for trade-offs and known blind spots.
 
 ## Persistence
 

@@ -5,6 +5,13 @@ import { persist } from "zustand/middleware";
 import { createDemoSong } from "@/engine/music/demo-songs";
 import type { Song } from "@/engine/music/schema";
 import type { TransportStatus } from "@/engine/playback/transport";
+import {
+  applyFingering,
+  setEventPositions,
+  type FingeredNote,
+  type FingeringMode,
+} from "@/engine/fingering";
+import type { Track } from "@/engine/music/schema";
 import { parseScoreBytes } from "@/parsers/guitar-pro";
 import {
   defaultPracticeSettings,
@@ -59,6 +66,8 @@ interface State {
   view: ViewSettings;
   /** Loop selection anchor for shift-click range selection. */
   selectionAnchor: number | null;
+  /** Single-level undo for edits that rewrite tab positions. */
+  undo: { song: Song; label: string } | null;
 }
 
 interface Actions {
@@ -83,6 +92,11 @@ interface Actions {
   toggleSolo(id: string): void;
   retuneTrack(id: string, tuning: number[]): void;
   setCapo(id: string, capo: number): string | null;
+  // fingering
+  addFingerNumbers(trackId: string): void;
+  replaceTrack(track: Track, label: string): void;
+  setEventPositions(trackId: string, noteIds: string[], notes: readonly FingeredNote[]): void;
+  undoLast(): void;
   // files & projects
   importFile(file: File): Promise<void>;
   loadDemo(): void;
@@ -118,8 +132,24 @@ export const useProjectStore = create<ProjectStore>()(
         const c = getController();
         c.load(song);
         applySettingsToController(settings);
-        set({ song, settings, status: c.status, selectionAnchor: null, ...meta });
+        set({ song, settings, status: c.status, selectionAnchor: null, undo: null, ...meta });
       };
+      /** Edit the current song in place, keeping playback position and an undo step. */
+      const editSong = (next: Song, label: string) => {
+        const c = getController();
+        const prev = get().song;
+        const t = c.position().time;
+        const wasPlaying = c.status === "playing";
+        c.load(next);
+        applySettingsToController(get().settings);
+        c.seek(t);
+        if (wasPlaying) void c.play();
+        set({ song: next, dirty: true, undo: { song: prev, label } });
+      };
+      const withTrack = (song: Song, track: Track): Song => ({
+        ...song,
+        tracks: song.tracks.map((t) => (t.id === track.id ? track : t)),
+      });
 
       const demo = createDemoSong();
       return {
@@ -134,6 +164,7 @@ export const useProjectStore = create<ProjectStore>()(
         busy: false,
         view: DEFAULT_VIEW,
         selectionAnchor: null,
+        undo: null,
 
         init() {
           const c = getController();
@@ -253,6 +284,31 @@ export const useProjectStore = create<ProjectStore>()(
           return null;
         },
 
+        addFingerNumbers(trackId) {
+          const rep = applyFingering(get().song, trackId, "fingers-only" satisfies FingeringMode);
+          editSong(withTrack(get().song, rep.track), "finger numbers");
+          set((s) => ({ view: { ...s.view, labelMode: "finger" } }));
+          notify({
+            kind: "info",
+            message: `Added finger numbers to ${rep.fingered} fretted note${rep.fingered === 1 ? "" : "s"}. Fret positions are unchanged.`,
+          });
+        },
+        replaceTrack(track, label) {
+          editSong(withTrack(get().song, track), label);
+        },
+        setEventPositions(trackId, noteIds, notes) {
+          const track = get().song.tracks.find((t) => t.id === trackId);
+          if (!track) return;
+          editSong(withTrack(get().song, setEventPositions(track, noteIds, notes)), "note position");
+        },
+        undoLast() {
+          const u = get().undo;
+          if (!u) return;
+          editSong(u.song, "undo");
+          set({ undo: null });
+          notify({ kind: "info", message: `Undid ${u.label}.` });
+        },
+
         async importFile(file) {
           set({ busy: true });
           try {
@@ -268,7 +324,11 @@ export const useProjectStore = create<ProjectStore>()(
               notify({ kind: "info", message: `Imported project "${project.name}". Save to keep it in this browser.` });
               return;
             }
-            const { song, warnings } = await parseScoreBytes(new Uint8Array(await file.arrayBuffer()), file.name);
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            const { song, warnings } =
+              lower.endsWith(".mid") || lower.endsWith(".midi")
+                ? (await import("@/parsers/midi/midi-to-song")).midiToSong(bytes, file.name)
+                : await parseScoreBytes(bytes, file.name);
             loadSong(song, defaultPracticeSettings(song), {
               projectId: null,
               projectName: song.title,

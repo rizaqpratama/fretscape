@@ -13,6 +13,9 @@ Read `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before changing engine code.
 - **Song model invariants** (`src/engine/music/schema.ts`): string index 0 = highest string;
   `fret` is physical (capo included); `midiNote === tuning[string] + fret` (except harmonics);
   ties are merged at import.
+- **Fingering never moves locked notes** (explicit tab in fingers-only mode; hammer-on/pull-off/slide
+  notes always). Keep `src/parsers/midi/smf.ts` free of path aliases and parameter properties:
+  `scripts/make-fixtures.mjs` imports it with Node type stripping.
 - **Parsers only produce `Song`s.** Nothing downstream may depend on alphaTab types.
 - **Per-frame work is imperative.** `useFrame`/`requestAnimationFrame` mutate refs and Three.js
   objects; do not set React state per frame. Hold mutable scene objects in refs (React Compiler lint).
@@ -29,6 +32,6 @@ Read `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before changing engine code.
 - Record notable decisions in `docs/DECISIONS.md` and update `docs/ROADMAP.md`.
 
 ## Layout
-`src/engine` (music, fretboard, playback, audio, techniques) · `src/parsers` · `src/storage` ·
+`src/engine` (music, fretboard, playback, audio, techniques, fingering) · `src/parsers` · `src/storage` ·
 `src/stores` (Zustand + controller singleton) · `src/features/player` · `src/components`
 (ui, workspace, fretboard, tablature, transport) · `src/tests` (unit + fixtures) · `e2e/`.

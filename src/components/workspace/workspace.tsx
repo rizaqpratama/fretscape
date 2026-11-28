@@ -32,6 +32,7 @@ declare global {
       expectedActive(trackId: string, time: number): string[];
       stats(): { scheduledNotes: number; scheduledClicks: number; audio: boolean };
       measureStart(index: number): number;
+      notes(trackId: string): { id: string; string: number; fret: number; midi: number; finger?: number }[];
     };
   }
 }
@@ -95,6 +96,16 @@ function installDebugHandle() {
     },
     measureStart(index) {
       return getController().currentTimeline.measures[index]?.start ?? NaN;
+    },
+    notes(trackId) {
+      const t = useProjectStore.getState().song.tracks.find((x) => x.id === trackId);
+      return (t?.notes ?? []).map((n) => ({
+        id: n.id,
+        string: n.string,
+        fret: n.fret,
+        midi: n.midiNote,
+        ...(n.finger !== undefined ? { finger: n.finger } : {}),
+      }));
     },
   };
 }

@@ -11,7 +11,7 @@ import { useProjectStore } from "@/stores/project-store";
 import { OpenProjectDialog } from "./open-project-dialog";
 import { SettingsDialog } from "./settings-dialog";
 
-const ACCEPT = [...GUITAR_PRO_EXTENSIONS, ...MUSICXML_EXTENSIONS, ".json"].join(",");
+const ACCEPT = [...GUITAR_PRO_EXTENSIONS, ...MUSICXML_EXTENSIONS, ".mid", ".midi", ".json"].join(",");
 
 export function Toolbar() {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -58,7 +58,7 @@ export function Toolbar() {
           e.target.value = "";
         }}
       />
-      <Tip label="Import Guitar Pro (.gp, .gp5, .gpx…), MusicXML (experimental) or a Fretscape .json project">
+      <Tip label="Import Guitar Pro (.gp, .gp5, .gpx…), MIDI (positions are generated), MusicXML (experimental) or a Fretscape .json project">
         <Button size="sm" onClick={() => fileRef.current?.click()} disabled={busy}>
           {busy ? <Loader2 className="animate-spin" /> : <FileUp />} Import
         </Button>

@@ -105,7 +105,7 @@ export const TrackSchema = z.object({
 export type Track = z.infer<typeof TrackSchema>;
 
 export const SongSourceSchema = z.object({
-  format: z.enum(["demo", "guitar-pro", "musicxml", "fretscape-json", "generated"]),
+  format: z.enum(["demo", "guitar-pro", "musicxml", "midi", "fretscape-json", "generated"]),
   fileName: z.string().optional(),
 });
 

@@ -71,3 +71,33 @@ Every technique has a registry entry with `visual` and `audio` support levels
 (`implemented` | `approximate` | `label` | `none`). Phase 1 animates fretted notes, open
 strings, chords, slides, hammer-ons and pull-offs; others (bends, vibrato, harmonics,
 palm mute, dead notes) are imported and shown as tab labels only, and the UI says so.
+
+## D13 — Fingering model: (voicing × hand position) with forward/backward DP
+State = how an event's pitches map to strings **and** where the index finger sits (fingers 1–4
+cover four frets; a pinky stretch reaches a fifth at extra cost). That yields finger numbers as a
+by-product. A forward Viterbi pass finds the optimum; a backward pass gives every state the cost
+of the best complete path through it, so per-note alternatives are ranked exactly (with real
+neighbours), not greedily. A beam of 64 states/event bounds the cost: 2000 notes ≈ 150 ms.
+Open-string-only events carry the previous hand position (state expansion keeps it Markov).
+Whole-passage alternatives = re-runs anchored to common positions, de-duplicated, ranked by
+neutral cost.
+**Trade-offs / known blind spots:** costs are hand-tuned heuristics, not learned. The model does
+not know that familiar open-chord shapes are easy to land on, so after a high-position passage it
+may prefer a movable shape over an open chord (seen in the demo's final Am). Tie-breaks for
+unplayable notes drop the higher pitch so bass notes survive.
+
+## D14 — Explicit tab is sacred
+`fingers-only` mode locks every string/fret; `reposition` still locks notes joined by
+hammer-ons, pull-offs or slides (moving them would change the technique). Repositioning is an
+explicit user action with one-level undo.
+
+## D15 — Own SMF parser for MIDI
+A ~200-line dependency-free Standard MIDI File reader (+ writer for original fixtures) instead of
+a library: small, fully tested, no licensing questions. SMPTE-timed files are rejected with a
+clear message. Drums (channel 10) are skipped; out-of-range pitches move by octaves; onsets
+within a 1/32 note are merged into chords; programs 32–39 become 4-string bass.
+
+## D16 — Fingering runs on the main thread (for now)
+Measured: 2000 single notes ≈ 150 ms; it runs once per import or user action. A worker adds
+serialization and complexity without a visible benefit yet. Revisit if chord-dense files exceed
+~300 ms (the optimizer is pure and worker-ready).

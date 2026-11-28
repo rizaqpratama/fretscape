@@ -7,6 +7,7 @@ import { tuningLabel } from "@/engine/fretboard/tuning";
 import type { TechniqueType } from "@/engine/music/schema";
 import { TECHNIQUES, type SupportLevel } from "@/engine/techniques/registry";
 import { cn } from "@/lib/utils";
+import { FingeringPanel } from "./fingering-panel";
 import { useProjectStore } from "@/stores/project-store";
 
 const SUPPORT_LABEL: Record<SupportLevel, string> = {
@@ -98,6 +99,8 @@ export function Sidebar() {
           })}
         </ul>
       </Section>
+
+      <FingeringPanel />
 
       <Section title="Techniques in this track">
         {techniques.size === 0 ? (

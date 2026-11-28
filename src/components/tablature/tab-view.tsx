@@ -7,6 +7,7 @@ import type { NoteWindow } from "@/engine/playback/note-index";
 import { techniqueSymbol } from "@/engine/techniques/registry";
 import { getController } from "@/stores/player";
 import { useProjectStore } from "@/stores/project-store";
+import { NoteAlternatives } from "./note-alternatives";
 import { boxAtTick, layoutTab, TAB, tickToX, type TabLayout } from "./tab-layout";
 
 /** Proportional-time SVG tablature with an imperatively driven cursor. */
@@ -35,6 +36,29 @@ export function TabView() {
   }, []);
 
   const layout = useMemo(() => layoutTab(song, track, width), [song, track, width]);
+  const [popover, setPopover] = useState<{ noteId: string; x: number; y: number } | null>(null);
+  // Close the popover when the song or track changes underneath it.
+  const [popoverKey, setPopoverKey] = useState(`${song.id}|${track.id}`);
+  if (popoverKey !== `${song.id}|${track.id}`) {
+    setPopoverKey(`${song.id}|${track.id}`);
+    setPopover(null);
+  }
+
+  /** Double-click a note to see alternative positions (single click still seeks). */
+  const onDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    let best: { id: string; x: number; y: number; d: number } | null = null;
+    for (const n of track.notes) {
+      const box = boxAtTick(layout, n.startTick);
+      const x = tickToX(box, n.startTick);
+      const y = box.y + TAB.rowTop + n.string * TAB.lineGap;
+      const d = Math.hypot(px - x, py - y);
+      if (d < 12 && (!best || d < best.d)) best = { id: n.id, x, y, d };
+    }
+    if (best) setPopover({ noteId: best.id, x: best.x, y: best.y });
+  };
 
   // Cursor + active-note highlighting, driven by the transport clock.
   useEffect(() => {
@@ -90,6 +114,7 @@ export function TabView() {
         className="block select-none"
         role="img"
         aria-label={`Tablature for ${track.name}`}
+        onDoubleClick={onDoubleClick}
       >
         <MeasureBackgrounds
           layout={layout}
@@ -106,6 +131,16 @@ export function TabView() {
         className="pointer-events-none absolute left-0 top-0 w-0.5 rounded bg-accent shadow-[0_0_8px_var(--accent)]"
         style={{ height: layout.staffHeight + 20 }}
       />
+      {popover && (
+        <NoteAlternatives
+          song={song}
+          trackId={track.id}
+          noteId={popover.noteId}
+          x={popover.x}
+          y={popover.y}
+          onClose={() => setPopover(null)}
+        />
+      )}
     </div>
   );
 }
@@ -141,7 +176,7 @@ function MeasureBackgrounds({
               stroke={anchor === m.index ? "rgba(242,163,58,0.6)" : "none"}
               onClick={(e) => onSelect(m.index, e.shiftKey)}
             >
-              <title>Measure {m.index + 1} — click to jump, shift-click to loop a range</title>
+              <title>Measure {m.index + 1} — click to jump, shift-click to loop a range, double-click a note for other positions</title>
             </rect>
           </g>
         );

@@ -224,3 +224,76 @@ describe("per-note alternatives", () => {
     expect(alt.reason).toMatch(/hammer-on/);
   });
 });
+
+describe("familiar open-chord shapes", () => {
+  it("recognizes full and partial shapes, relative to the capo, in standard tuning only", async () => {
+    const { matchChordShape } = await import("@/engine/fingering");
+    const am = [
+      { string: 4, fret: 0 },
+      { string: 3, fret: 2 },
+      { string: 2, fret: 2 },
+      { string: 1, fret: 1 },
+      { string: 0, fret: 0 },
+    ];
+    const full = matchChordShape(am, STANDARD_TUNING);
+    expect(full?.shape.name).toBe("Am");
+    expect(full?.fingers).toEqual([undefined, 2, 3, 1, undefined]);
+    // Partial strum (D, G, B strings only) still counts.
+    expect(matchChordShape(am.slice(1, 4), STANDARD_TUNING)?.shape.name).toBe("Am");
+    // Two notes are too few to call it a shape.
+    expect(matchChordShape(am.slice(1, 3), STANDARD_TUNING)).toBeNull();
+    // Capo 2: the same shape two frets up.
+    const capoAm = am.map((p) => ({ ...p, fret: p.fret + 2 }));
+    expect(matchChordShape(capoAm, STANDARD_TUNING, 2)?.shape.name).toBe("Am");
+    expect(matchChordShape(capoAm, STANDARD_TUNING)).toBeNull();
+    // Drop D: shapes are standard-tuning shapes.
+    const dropD = [64, 59, 55, 50, 45, 38];
+    expect(matchChordShape(am, dropD)).toBeNull();
+  });
+
+  it("fingers a partial Am the way teachers do (2-3-1), not one finger per fret", () => {
+    const song = createDemoSong();
+    const rep = applyFingering(song, "rhythm", "fingers-only");
+    const chord = rep.track.notes.filter((n) => n.startTick === 960).sort((a, b) => b.string - a.string);
+    // D string fret 2 = finger 2, G string fret 2 = finger 3, B string fret 1 = finger 1.
+    expect(chord.map((n) => [n.string, n.fret, n.finger])).toEqual([
+      [3, 2, 2],
+      [2, 2, 3],
+      [1, 1, 1],
+    ]);
+  });
+
+  it("keeps the demo's final open Am chords instead of moving them to 5th position", () => {
+    const song = createDemoSong();
+    const lead = song.tracks.find((t) => t.id === "lead")!;
+    const finalChords = lead.notes.filter((n) => n.startTick >= 6 * 3840 + 1920);
+    const rep = applyFingering(song, "lead", "reposition");
+    for (const o of finalChords) {
+      const n = rep.track.notes.find((x) => x.id === o.id)!;
+      expect([n.string, n.fret]).toEqual([o.string, o.fret]);
+    }
+    // With the preference switched off, the old behaviour (movable shape) comes back.
+    const off = applyFingering(song, "lead", "reposition", { familiarShapes: 0 });
+    expect(off.track.notes.some((n, i) => finalChords.some((o) => o.id === n.id && (n.fret !== o.fret || n.string !== o.string)) && i >= 0)).toBe(true);
+  });
+
+  it("lands on an open C after a high passage instead of a movable shape", () => {
+    const events: FingeringEvent[] = [
+      ...line(["A4", "C5", "D5", "E5"]).map((e) => ({ ...e, notes: e.notes.map((n) => ({ ...n })) })),
+      chord(["C3", "E3", "G3", "C4", "E4"], 1, 2),
+    ];
+    const r = optimizeFingering(events, GUITAR, { openStrings: -1 }); // even when open strings are discouraged
+    const last = r.events[4]!;
+    expect(last.notes.some((n) => n.fret === 0)).toBe(true);
+    expect(r.alternatives(4)[0]!.shape).toBe("C");
+  });
+});
+
+describe("shift cost", () => {
+  it("is linear for small moves and flattens out for big jumps", async () => {
+    const { shiftDistance } = await import("@/engine/fingering/optimizer");
+    expect([1, 2, 3, 4].map(shiftDistance)).toEqual([1, 2, 3, 4]);
+    expect(shiftDistance(9)).toBeLessThan(2 * shiftDistance(4) - 1);
+    for (let d = 1; d < 20; d++) expect(shiftDistance(d + 1)).toBeGreaterThan(shiftDistance(d));
+  });
+});

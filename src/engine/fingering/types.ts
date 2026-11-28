@@ -38,6 +38,8 @@ export interface FingeringPreferences {
   stretchWeight: number;
   /** Cost per extra string jumped in a single-note line. */
   stringChangeWeight: number;
+  /** 0 … 1: how much familiar open-chord shapes are preferred (and how easy they are to land on). */
+  familiarShapes: number;
 }
 
 export const DEFAULT_PREFERENCES: FingeringPreferences = {
@@ -48,6 +50,7 @@ export const DEFAULT_PREFERENCES: FingeringPreferences = {
   heightWeight: 0.05,
   stretchWeight: 1.5,
   stringChangeWeight: 0.35,
+  familiarShapes: 0.7,
 };
 
 export interface FingeringInstrument {
@@ -66,6 +69,8 @@ export interface FingeredEvent {
 export interface FingeringAlternative {
   notes: FingeredNote[];
   handPosition: number | null;
+  /** Familiar open-chord shape name (e.g. "Am"), if this alternative is one. */
+  shape?: string;
   /** Extra cost of the best whole-passage fingering that uses this alternative (0 = optimal). */
   costDelta: number;
 }

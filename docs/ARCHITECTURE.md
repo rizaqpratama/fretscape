@@ -113,7 +113,9 @@ fits a hand span) ─handStates─▶ (voicing, index-finger fret, fingers, stat
   lines, re-fingering a repeated pitch, cutting off a string that is still ringing.
 - Locked notes (explicit tab, or legato-connected notes in reposition mode) have one position;
   the optimizer only chooses their fingers.
-- See DECISIONS D13–D16 for trade-offs and known blind spots.
+- Familiar open-chord shapes (`chord-shapes.ts`) override fingers and lower the landing cost.
+- UI sliders map to weights in `features/fingering/preferences.ts`.
+- See DECISIONS D13–D18 for trade-offs.
 
 ## Persistence
 

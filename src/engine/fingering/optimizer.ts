@@ -150,7 +150,9 @@ export function optimizeFingering(
         .map(({ node, total }) => ({
           notes: node.hs.notes,
           handPosition: node.eff,
-          costDelta: Math.max(0, total - cost),
+          ...(node.hs.shape ? { shape: node.hs.shape } : {}),
+          // Forward and backward sums differ only by float rounding on the optimal path.
+          costDelta: total - cost < 1e-9 ? 0 : total - cost,
         }));
     },
   };
@@ -174,7 +176,9 @@ function transition(
   const ease = gap > 0.2 ? 0.5 : 1;
   if (u.eff !== null && v.hs.handPosition !== null) {
     const d = Math.abs(v.hs.handPosition - u.eff);
-    if (d > 0) cost += (0.5 + prefs.shiftWeight * d) * ease;
+    // Landing on a memorised shape is much easier than finding arbitrary frets.
+    const landing = v.hs.shape ? 1 - 0.75 * prefs.familiarShapes : 1;
+    if (d > 0) cost += (0.5 + prefs.shiftWeight * shiftDistance(d)) * ease * landing;
   }
   const a = u.hs.notes;
   const b = v.hs.notes;
@@ -192,6 +196,14 @@ function transition(
     }
   }
   return cost;
+}
+
+/**
+ * Effective hand-shift distance: linear for small moves (staying in position matters), much
+ * flatter beyond 4 frets: once the hand lifts off, a 9-fret jump is not twice a 4-fret one.
+ */
+export function shiftDistance(d: number): number {
+  return d <= 4 ? d : 4 + 0.35 * (d - 4);
 }
 
 function countPositions(midi: number, inst: FingeringInstrument, prefs: FingeringPreferences): number {
@@ -223,7 +235,7 @@ export function suggestFingerings(
   count = 3,
 ): FingeringSuggestion[] {
   const anchors: { label: string; anchor?: number; open?: number }[] = [
-    { label: "Optimal" },
+    { label: "Best overall" },
     { label: "Open position", anchor: 1, open: 1 },
     { label: "Position V", anchor: 5 },
     { label: "Position VII", anchor: 7 },

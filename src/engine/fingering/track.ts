@@ -151,7 +151,13 @@ export interface EventAlternatives {
  * Alternatives for the event (note or chord) containing `noteId`, with every other note in
  * the track held where it is, so the ranking reflects the real neighbouring notes.
  */
-export function eventAlternatives(song: Song, trackId: string, noteId: string, limit = 6): EventAlternatives {
+export function eventAlternatives(
+  song: Song,
+  trackId: string,
+  noteId: string,
+  limit = 6,
+  prefs: Partial<FingeringPreferences> = {},
+): EventAlternatives {
   const track = song.tracks.find((t) => t.id === trackId);
   const note = track?.notes.find((n) => n.id === noteId);
   if (!track || !note) return { noteIds: [], alternatives: [], reason: "Note not found." };
@@ -167,7 +173,7 @@ export function eventAlternatives(song: Song, trackId: string, noteId: string, l
     };
   }
   events[index] = { ...events[index]!, notes: events[index]!.notes.map((n) => ({ midi: n.midi })) };
-  const result = optimizeFingering(events, { tuning: track.tuning, fretCount: track.fretCount, capo: track.capo });
+  const result = optimizeFingering(events, { tuning: track.tuning, fretCount: track.fretCount, capo: track.capo }, prefs);
   return { noteIds: groupIds, alternatives: result.alternatives(index, limit) };
 }
 

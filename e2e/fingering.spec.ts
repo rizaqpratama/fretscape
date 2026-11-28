@@ -81,3 +81,35 @@ test("double-clicking a tab note offers alternative positions", async ({ page })
   expect([moved.string, moved.fret]).not.toEqual([first.string, first.fret]);
 
 });
+
+test("fingering preference sliders steer the suggestions and are remembered", async ({ page }) => {
+  await boot(page);
+  await page.getByTestId("track-lead").click();
+  await page.getByTestId("reposition").click();
+  const dialog = page.getByTestId("reposition-dialog");
+  await expect(dialog.getByTestId("pref-position-value")).toHaveText("automatic");
+
+  // Keyboard-drive the "Target position" slider to 7 (commits on each key press).
+  const thumb = dialog.getByRole("slider", { name: "Target position" });
+  await thumb.focus();
+  for (let i = 0; i < 7; i++) await thumb.press("ArrowRight");
+  await expect(dialog.getByTestId("pref-position-value")).toHaveText("position VII (fret 7)");
+  await expect(dialog.getByTestId("reposition-options").locator("li").first()).toContainText("Best for your settings");
+
+  const before = await notes(page, "lead");
+  await dialog.getByTestId("apply-0").click();
+  const after = await notes(page, "lead");
+  const moved = after.filter((n, i) => n.fret !== before[i]!.fret || n.string !== before[i]!.string);
+  expect(moved.length).toBeGreaterThan(5);
+  // Most moved notes now sit around the 7th position.
+  const near = moved.filter((n) => n.fret >= 5 && n.fret <= 11).length;
+  expect(near / moved.length).toBeGreaterThan(0.7);
+
+  // Remembered after a reload; reset returns to defaults.
+  await page.reload();
+  await boot(page);
+  await page.getByTestId("reposition").click();
+  await expect(page.getByTestId("pref-position-value")).toHaveText("position VII (fret 7)");
+  await page.getByTestId("reset-prefs").click();
+  await expect(page.getByTestId("pref-position-value")).toHaveText("automatic");
+});

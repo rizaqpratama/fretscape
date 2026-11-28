@@ -1,4 +1,5 @@
 import { positionsForMidi, type FretPosition } from "../fretboard/mapping";
+import { matchChordShape } from "./chord-shapes";
 import type { FingeredNote, FingeringInstrument, FingeringNoteInput, FingeringPreferences } from "./types";
 
 /** A way to place every note of an event, with one specific hand position. */
@@ -12,11 +13,15 @@ export interface HandState {
   strings: number[];
   /** Positions key, to group states that only differ by hand position. */
   key: string;
+  /** Name of the familiar open-chord shape this state uses, if any. */
+  shape?: string;
 }
 
 /** Fingers cover 4 frets; a pinky stretch reaches a 5th at extra cost. */
 const SPAN = 4;
 const IMPOSSIBLE = 25;
+/** Static bonus (at familiarShapes = 1) for using a memorised open-chord shape. */
+export const FAMILIAR_SHAPE_BONUS = 1.5;
 /** Weaker fingers cost a little more, so ties go to index and middle. */
 const FINGER_EFFORT = [0, 0, 0.03, 0.1, 0.25];
 
@@ -131,6 +136,29 @@ export function handStates(
       strings,
       key,
     });
+  }
+
+  // A familiar open-chord shape replaces the generic first-position state: its canonical
+  // fingering (e.g. Am = 2-3-1) and a bonus, because the shape is memorised.
+  const match = prefs.familiarShapes > 0 ? matchChordShape(voicing, inst.tuning, capo) : null;
+  if (match) {
+    const h = capo + 1;
+    let cost = openCost + prefs.heightWeight * h - FAMILIAR_SHAPE_BONUS * prefs.familiarShapes;
+    for (const f of match.fingers) if (f !== undefined) cost += FINGER_EFFORT[f]!;
+    if (prefs.anchorPosition !== undefined) cost += prefs.anchorWeight * Math.abs(h - Math.max(1, prefs.anchorPosition));
+    const canonical: HandState = {
+      notes: voicing.map((p, i) => ({
+        ...p,
+        midi: midis[i]!,
+        ...(match.fingers[i] !== undefined ? { finger: match.fingers[i]! } : {}),
+      })),
+      handPosition: h,
+      staticCost: cost,
+      strings,
+      key,
+      shape: match.shape.name,
+    };
+    return [canonical, ...states.filter((st) => st.handPosition !== h)];
   }
 
   if (states.length === 0) {

@@ -12,6 +12,11 @@ import {
   type FingeringMode,
 } from "@/engine/fingering";
 import type { Track } from "@/engine/music/schema";
+import {
+  DEFAULT_FINGERING_UI,
+  toEnginePreferences,
+  type FingeringUiPrefs,
+} from "@/features/fingering/preferences";
 import { parseScoreBytes } from "@/parsers/guitar-pro";
 import {
   defaultPracticeSettings,
@@ -68,6 +73,8 @@ interface State {
   selectionAnchor: number | null;
   /** Single-level undo for edits that rewrite tab positions. */
   undo: { song: Song; label: string } | null;
+  /** Per-user fingering preferences (remembered in this browser). */
+  fingeringPrefs: FingeringUiPrefs;
 }
 
 interface Actions {
@@ -97,6 +104,7 @@ interface Actions {
   replaceTrack(track: Track, label: string): void;
   setEventPositions(trackId: string, noteIds: string[], notes: readonly FingeredNote[]): void;
   undoLast(): void;
+  setFingeringPrefs(patch: Partial<FingeringUiPrefs>): void;
   // files & projects
   importFile(file: File): Promise<void>;
   loadDemo(): void;
@@ -165,6 +173,7 @@ export const useProjectStore = create<ProjectStore>()(
         view: DEFAULT_VIEW,
         selectionAnchor: null,
         undo: null,
+        fingeringPrefs: DEFAULT_FINGERING_UI,
 
         init() {
           const c = getController();
@@ -285,7 +294,12 @@ export const useProjectStore = create<ProjectStore>()(
         },
 
         addFingerNumbers(trackId) {
-          const rep = applyFingering(get().song, trackId, "fingers-only" satisfies FingeringMode);
+          const rep = applyFingering(
+            get().song,
+            trackId,
+            "fingers-only" satisfies FingeringMode,
+            toEnginePreferences(get().fingeringPrefs),
+          );
           editSong(withTrack(get().song, rep.track), "finger numbers");
           set((s) => ({ view: { ...s.view, labelMode: "finger" } }));
           notify({
@@ -300,6 +314,9 @@ export const useProjectStore = create<ProjectStore>()(
           const track = get().song.tracks.find((t) => t.id === trackId);
           if (!track) return;
           editSong(withTrack(get().song, setEventPositions(track, noteIds, notes)), "note position");
+        },
+        setFingeringPrefs(patch) {
+          set((s) => ({ fingeringPrefs: { ...s.fingeringPrefs, ...patch } }));
         },
         undoLast() {
           const u = get().undo;
@@ -406,11 +423,15 @@ export const useProjectStore = create<ProjectStore>()(
       name: "fretscape:view",
       version: 1,
       // Only per-user view preferences live in localStorage; projects live in IndexedDB.
-      partialize: (s) => ({ view: s.view }),
-      merge: (persisted, current) => ({
-        ...current,
-        view: { ...DEFAULT_VIEW, ...((persisted as { view?: Partial<ViewSettings> } | undefined)?.view ?? {}) },
-      }),
+      partialize: (s) => ({ view: s.view, fingeringPrefs: s.fingeringPrefs }),
+      merge: (persisted, current) => {
+        const p = persisted as { view?: Partial<ViewSettings>; fingeringPrefs?: Partial<FingeringUiPrefs> } | undefined;
+        return {
+          ...current,
+          view: { ...DEFAULT_VIEW, ...(p?.view ?? {}) },
+          fingeringPrefs: { ...DEFAULT_FINGERING_UI, ...(p?.fingeringPrefs ?? {}) },
+        };
+      },
     },
   ),
 );

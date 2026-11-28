@@ -81,10 +81,9 @@ neighbours), not greedily. A beam of 64 states/event bounds the cost: 2000 notes
 Open-string-only events carry the previous hand position (state expansion keeps it Markov).
 Whole-passage alternatives = re-runs anchored to common positions, de-duplicated, ranked by
 neutral cost.
-**Trade-offs / known blind spots:** costs are hand-tuned heuristics, not learned. The model does
-not know that familiar open-chord shapes are easy to land on, so after a high-position passage it
-may prefer a movable shape over an open chord (seen in the demo's final Am). Tie-breaks for
-unplayable notes drop the higher pitch so bass notes survive.
+**Trade-offs:** costs are hand-tuned heuristics, not learned. Tie-breaks for unplayable notes
+drop the higher pitch so bass notes survive. (The original blind spot, not knowing that open
+chord shapes are easy, is addressed by D17.)
 
 ## D14 — Explicit tab is sacred
 `fingers-only` mode locks every string/fret; `reposition` still locks notes joined by
@@ -101,3 +100,23 @@ within a 1/32 note are merged into chords; programs 32–39 become 4-string bass
 Measured: 2000 single notes ≈ 150 ms; it runs once per import or user action. A worker adds
 serialization and complexity without a visible benefit yet. Revisit if chord-dense files exceed
 ~300 ms (the optimizer is pure and worker-ready).
+
+## D17 — Familiar open-chord shapes and saturating shifts
+A library of 21 open shapes (C, G, D, A, E, Am, Em, Dm, 7ths, sus, Fmaj7) with the fingerings
+teachers use. A voicing of ≥ 3 notes that is (part of) a shape, in standard tuning, relative to the
+capo, gets: (a) the canonical fingering, which also fixes a model limitation, since Am is 2-3-1
+with two fingers on fret 2 and one-finger-per-fret cannot express that; (b) a static bonus; and
+(c) a cheaper landing (shift cost × (1 − 0.75·familiarShapes)). Shift distance itself is now
+linear up to 4 frets and flatter beyond (`4 + 0.35·(d − 4)`): a 9-fret jump is not twice as hard
+as a 4-fret one once the hand lifts.
+Found via the demo: the optimizer moved the final open Am to 5th position after a slide; then,
+in a test, it chose an odd hybrid voicing (E8 A7 G0 D10 e0) over open C after a 12th-fret run.
+**Trade-offs:** the shape list is a curated opinion and standard-tuning only; `familiarShapes`
+(slider, default 0.7) lets users turn it down or off.
+
+## D18 — Fingering preferences as four plain sliders
+Users adjust open strings, target position, stretches and familiar shapes; a pure mapping
+(`features/fingering/preferences.ts`) converts them to engine weights. The stretch slider is
+geometric on each half so its middle is exactly the engine default. Preferences are per user
+(localStorage), not per project, and apply to all fingering actions. Sliders commit on release
+so large tracks are not re-optimized on every drag step.

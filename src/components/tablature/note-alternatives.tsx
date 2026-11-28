@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { eventAlternatives } from "@/engine/fingering";
 import { midiToName } from "@/engine/music/pitch";
 import type { Song } from "@/engine/music/schema";
+import { toEnginePreferences } from "@/features/fingering/preferences";
 import { useProjectStore } from "@/stores/project-store";
 
 const FINGER = ["T", "1", "2", "3", "4"];
@@ -26,9 +27,13 @@ export function NoteAlternatives({
   onClose: () => void;
 }) {
   const setEventPositions = useProjectStore((s) => s.setEventPositions);
+  const fingeringPrefs = useProjectStore((s) => s.fingeringPrefs);
   const ref = useRef<HTMLDivElement>(null);
   const track = song.tracks.find((t) => t.id === trackId)!;
-  const data = useMemo(() => eventAlternatives(song, trackId, noteId), [song, trackId, noteId]);
+  const data = useMemo(
+    () => eventAlternatives(song, trackId, noteId, 6, toEnginePreferences(fingeringPrefs)),
+    [song, trackId, noteId, fingeringPrefs],
+  );
   const current = new Set(
     track.notes.filter((n) => data.noteIds.includes(n.id)).map((n) => `${n.string}:${n.fret}`),
   );
@@ -100,6 +105,7 @@ export function NoteAlternatives({
                       </span>
                     )}
                   </span>
+                  {a.shape && <span className="rounded bg-accent-2/15 px-1 text-[10px] text-accent-2">{a.shape} shape</span>}
                   <span className="text-muted">
                     {isCurrent ? "current" : a.costDelta < 0.05 ? "best" : `+${a.costDelta.toFixed(1)}`}
                   </span>

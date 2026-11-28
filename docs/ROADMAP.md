@@ -34,10 +34,12 @@ Acceptance criteria: see [PRODUCT.md](./PRODUCT.md#phase-1-acceptance-criteria).
 - ✅ Repeats and alternate endings: performance timeline, tab repeat signs (D26)
 - ✅ ASCII tab import (file or paste), timing estimated from spacing (D28)
 - ✅ Parsing in a Web Worker with main-thread fallback (D29)
+- ✅ D.C. / D.S. / Coda / Fine jumps (D30)
+- ✅ Standard notation view (alphaTab engraving of any song, synced cursor, click to seek) (D31)
 
 Known limits (documented, honest):
-- No standard notation (D4); MusicXML import is experimental.
-- D.C./D.S./Coda/Fine jumps and nested repeats are not followed (the importer warns) (D26).
+- MusicXML import is experimental; nested repeats are not supported (D26).
+- Notation uses one voice per bar (D31).
 - Technique audio is approximate (synthesized string, no amp/effects); accuracy of the player is
   not judged until Phase 3.
 
@@ -56,5 +58,4 @@ Known limits (documented, honest):
 ## Backlog (ideas beyond the brief)
 - Scales: CAGED positions for 7-note scales, sequences (thirds, groups of 3/4)
 - Chords: drop-2/3 and rootless jazz voicings, triad-only view, add voicings to a practice list
-- D.C./D.S./Coda/Fine; nested repeats
-- Standard-notation view (alphaTab renderer, with its attribution requirement)
+- Nested repeats; multi-voice notation

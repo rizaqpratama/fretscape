@@ -8,9 +8,11 @@ practice loops, entirely in the browser.
 - **Audio**: synthesized plucked-string playback (Karplus-Strong), metronome, count-in,
   mute/solo, 25–200 % speed without pitch change.
 - **One clock**: audio, fretboard, tab cursor and timeline all read the Web Audio clock.
-- **Import**: Guitar Pro 3–7 (via alphaTab, with repeats and endings), MIDI (positions generated
+- **Import**: Guitar Pro 3–7 (via alphaTab, with repeats, endings and D.C./D.S. jumps), MIDI (positions generated
   by the fingering optimizer), ASCII tab (file or paste), MusicXML (experimental) and Fretscape
   `.json` projects. Parsing runs in a Web Worker.
+- **Standard notation**: any song engraved as notation (+ tab) with a synced cursor, via alphaTab.
+- **Song structure**: repeats, 1st/2nd endings and D.C./D.S./Coda/Fine are followed in playback.
 - **Techniques on the neck**: slides, hammer-ons/pull-offs, bends, vibrato, harmonics, palm mutes
   and dead notes are animated, with approximate audio.
 - **Fingering optimizer**: finger numbers for any tab, re-finger a track in another position,

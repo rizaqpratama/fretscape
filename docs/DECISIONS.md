@@ -29,6 +29,7 @@ normalized model. Our renderer is proportional-time tab (fret numbers placed by 
 which makes cursor sync trivial and exact.
 **Trade-off:** no standard notation and no rhythm stems in Phase 1. Revisit if users
 need notation: alphaTab rendering can be added as an optional "score view".
+*Update:* done as a separate Notation view (D31); the tab view stays ours.
 
 ## D5 — alphaTab parsing on the main thread (for now) — superseded by D29
 alphaTab's main bundle auto-detects worker environments for its own render worker, so
@@ -201,8 +202,8 @@ performance time; the tab maps back with `toWrittenTick`, the bar counter shows 
 "Go to bar N" and loops use written bars, resolved to their first performance
 (`firstPerformance`, `performanceRange`); prev/next step through the performance.
 Songs without repeats compile to exactly the same timeline as before (tested).
-**Trade-offs:** D.C./D.S./Coda/Fine and nested repeats are not followed (the importer warns);
-looping a range inside a repeat loops its first pass.
+**Trade-offs:** nested repeats are not supported; looping a range inside a repeat loops its
+first pass. (D.C./D.S./Coda/Fine: see D30.)
 
 ## D27 — Technique visuals and approximate audio
 Bend: the marker moves across the string (treble strings toward the bass side, bass strings
@@ -235,3 +236,41 @@ or crashes, imports fall back to the main thread (`features/import/import-client
 handle reports which path ran and an e2e test asserts the worker is used.
 Licensing note: alphaTab's attribution requirement applies to scores *rendered* by alphaTab;
 Fretscape only uses its parser (its own SVG tab renderer, D4).
+
+## D30 — D.C. / D.S. / Coda / Fine
+`playbackOrder` follows navigation marks with the conventions Guitar Pro users expect (the same
+rules alphaTab's player applies; implemented independently from the written rules):
+- a jump (D.C., D.S., D.S.S. and their "al Coda" / "al Double Coda" / "al Fine" forms) is taken at
+  the end of its bar, once, and only on the last pass of a repeat around it;
+- D.C. goes to bar 1; D.S. / D.S.S. to the Segno / Segno-Segno, searching backwards first;
+- after a jump, repeats play as their final pass: no repeating, only the last ending (the "last
+  ending" is the highest number in the run of ending bars, since "2." sits after the closing bar);
+- "To Coda" is ignored until a jump is active, then continues at the Coda (searching forwards
+  first), after which repeats behave normally again; Fine stops the song.
+Directions are stored on `Measure.directions` (our own names), imported from alphaTab, drawn in
+the tab as labels (system fonts often lack the Unicode Segno/Coda glyphs), and exported to
+alphaTex. A D.S. without a Segno is ignored rather than guessed.
+**Trade-off:** nested repeats are still unsupported.
+
+## D31 — Standard notation via alphaTab, from our own Song
+The Notation view engraves *any* song (imports, MIDI, ASCII tab, exercises, re-fingered tracks):
+`exporters/alphatex.ts` turns a track into alphaTex and alphaTab renders it. The exporter does the
+rhythm engraving: onsets snapped to a 32nd / 16th-triplet grid, one voice per bar (chords at
+shared onsets, rests in gaps), lengths split into standard values with dots, triplets and ties.
+It also writes techniques, fingers (alphaTex counts from the thumb: `lf 1` = thumb), pick
+strokes, capo, tempo, time signatures, repeats, endings and jumps. It is verified by a round trip
+Song → alphaTex → alphaTab → our importer for the demo, triplets/dots/bends/harmonics/capo,
+repeats/jumps, generated exercises and MIDI. Two bugs were caught that way: inverted string
+numbering and fingers off by one.
+alphaTab only draws: `core` entry, player disabled, rendered on the main thread (no bundler
+worker setup), Bravura font copied from node_modules by `scripts/copy-alphatab-assets.mjs`
+(SIL OFL; git-ignored copy). The cursor follows Fretscape's clock (performed → written tick →
+alphaTab beat bounds); clicking a beat seeks to its first performance (`writtenTickToTime`).
+Notation sits on a light "paper" panel because alphaTab engraves black glyphs.
+**Attribution:** alphaTab's terms require its "♪ alphaTab.net" attribution to stay visible on
+rendered scores. alphaTab draws it as vector outlines above the first system on scores longer
+than 10 bars (shorter scores are exempt by alphaTab's own rule); Fretscape does not hide, cover or
+crop it (verified on a 30-bar exercise).
+**Trade-offs:** one voice per bar, so a note that rings under later notes is shown up to the next
+onset; MIDI rhythms are only as readable as the snapping makes them; large scores render on the
+main thread (a short "Engraving…" pause).

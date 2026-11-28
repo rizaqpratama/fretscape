@@ -23,6 +23,7 @@
 │ parsers/guitar-pro   alphaTab Score → normalized Song                                 │
 │ parsers/midi         own SMF reader/writer → fingering optimizer → Song               │
 │ parsers/json         Fretscape project files (Zod-validated, versioned)              │
+│ exporters/alphatex   Song → alphaTex (rhythm engraving) for the Notation view        │
 │ storage/             IndexedDB (idb) project repository                               │
 └──────────────────────────────────────────────────────────────────────────────────────┘
 ```

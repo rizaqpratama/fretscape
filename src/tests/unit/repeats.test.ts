@@ -3,7 +3,7 @@ import { playbackOrder } from "@/engine/music/repeats";
 import type { Direction } from "@/engine/music/schema";
 import { compileFretscript } from "@/engine/music/fretscript";
 import { STANDARD_TUNING } from "@/engine/fretboard/tuning";
-import { compileTimeline, firstPerformance, performanceRange, toWrittenTick } from "@/engine/playback/timeline";
+import { compileTimeline, firstPerformance, performanceRange, toWrittenTick, writtenTickToTime } from "@/engine/playback/timeline";
 import { Transport, type ScheduledNote } from "@/engine/playback/transport";
 
 const m = (patch: { repeatStart?: boolean; repeatCount?: number; alternateEndings?: number } = {}) => patch;
@@ -116,6 +116,11 @@ describe("timeline with repeats", () => {
     expect(firstPerformance(tl, 2)!.index).toBe(2);
     const r = performanceRange(tl, 1, 2)!;
     expect([r.first.index, r.last.index]).toEqual([1, 2]);
+  });
+
+  it("maps written positions to their first performance (for seeking from written music)", () => {
+    expect(writtenTickToTime(tl, 2 * 3840 + 960)).toBeCloseTo(4.5); // bar 3, beat 2 → first pass
+    expect(writtenTickToTime(tl, 3 * 3840)).toBeCloseTo(10); // bar 4 comes after both passes
   });
 
   it("applies a tempo change inside the repeated section on every pass", () => {

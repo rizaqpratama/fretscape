@@ -105,7 +105,9 @@ describe("chord voicing finder", () => {
     expect(find(2, "5", dropD).some((v) => chart(v) === "000xxx")).toBe(true);
   });
 
-  it("only returns playable, correct voicings for every quality", () => {
+  // Exhaustive sweep (every quality × 4 roots × up to 1000 voicings, all validated): ~5 s, so it
+  // gets its own timeout. Speed is covered by the "fast enough" test below.
+  it("only returns playable, correct voicings for every quality", { timeout: 20_000 }, () => {
     for (const q of CHORD_QUALITIES) {
       for (const root of [0, 4, 7, 10]) {
         const list = find(root, q.id);

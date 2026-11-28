@@ -3,6 +3,7 @@
 import { Box, Eye, Layers, Square, Users, X } from "lucide-react";
 import { useEffect } from "react";
 import { ChordExplorer } from "@/components/explorer/chord-explorer";
+import { NotationView } from "@/components/notation/notation-view";
 import { ExercisePanel } from "@/components/explorer/exercise-panel";
 import { ScaleExplorer } from "@/components/explorer/scale-explorer";
 import { FretboardCanvas } from "@/components/fretboard/fretboard-canvas";
@@ -152,11 +153,13 @@ function ExerciseBanner() {
 function LowerPanel() {
   const panel = useExplorerStore((s) => s.panel);
   const setPanel = useExplorerStore((s) => s.setPanel);
+  // Song views (tab, notation) follow playback; explorers replace the fretboard's content.
+  const songView = panel === "tab" || panel === "notation";
   return (
     <div
       className={cn(
         "flex flex-col border-t border-border bg-panel",
-        panel !== "tab" ? "min-h-[300px] flex-[3]" : "min-h-[180px] flex-[2]",
+        !songView || panel === "notation" ? "min-h-[300px] flex-[3]" : "min-h-[180px] flex-[2]",
       )}
     >
       <div className="flex items-center gap-2 border-b border-border px-3 pt-1.5">
@@ -164,6 +167,7 @@ function LowerPanel() {
           {(
             [
               { id: "tab", label: "Tablature" },
+              { id: "notation", label: "Notation" },
               { id: "chords", label: "Chords" },
               { id: "scales", label: "Scales" },
               { id: "exercises", label: "Exercises" },
@@ -175,7 +179,7 @@ function LowerPanel() {
               aria-selected={panel === t.id}
               data-testid={`panel-${t.id}`}
               onClick={() => {
-                if (t.id !== "tab") getController().pause();
+                if (t.id !== "tab" && t.id !== "notation") getController().pause();
                 setPanel(t.id);
               }}
               className={cn(
@@ -187,20 +191,18 @@ function LowerPanel() {
             </button>
           ))}
         </div>
-        {panel !== "tab" && (
+        {!songView && (
           <span className="ml-auto pb-1 text-[11px] text-muted">
             The fretboard shows the selected {panel === "chords" ? "chord" : panel === "scales" ? "scale" : "exercise pattern"} · back to
             Tablature for the song
           </span>
         )}
-        {panel === "tab" && <ExerciseBanner />}
+        {songView && <ExerciseBanner />}
       </div>
-      {panel === "tab" ? (
+      {songView ? (
         <>
           <TimelineStrip />
-          <div className="min-h-0 flex-1">
-            <TabView />
-          </div>
+          <div className="min-h-0 flex-1">{panel === "tab" ? <TabView /> : <NotationView />}</div>
         </>
       ) : (
         <div className="min-h-0 flex-1">

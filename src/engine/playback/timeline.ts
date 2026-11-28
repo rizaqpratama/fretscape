@@ -299,6 +299,20 @@ export function toWrittenTick(timeline: Timeline, perfTick: number): number {
   return wm.startTick + Math.min(perfTick - pm.startTick, wm.durationTicks);
 }
 
+/**
+ * Performed time (song seconds) of a written tick, at its first performance. Used to seek
+ * from a click on written music (tab or notation).
+ */
+export function writtenTickToTime(timeline: Timeline, writtenTick: number): number {
+  const written = timeline.song.measures;
+  const w = measureIndexAtTick(written, writtenTick);
+  const pm = firstPerformance(timeline, w);
+  if (!pm) return 0;
+  const wm = written[w]!;
+  const offset = Math.max(0, Math.min(writtenTick - wm.startTick, wm.durationTicks));
+  return timeline.tempoMap.tickToSeconds(pm.startTick + offset);
+}
+
 /** First performance of a written measure (where "go to bar N" lands). */
 export function firstPerformance(timeline: Timeline, writtenIndex: number): TimelineMeasure | undefined {
   return timeline.measures.find((m) => m.written === writtenIndex);

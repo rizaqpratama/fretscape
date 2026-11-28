@@ -12,7 +12,10 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "fixtures": "node scripts/make-fixtures.mjs",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "assets": "node scripts/copy-alphatab-assets.mjs",
+    "predev": "npm run assets",
+    "prebuild": "npm run assets"
   },
   "dependencies": {
     "@coderline/alphatab": "^1.9.0",

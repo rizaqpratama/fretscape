@@ -23,9 +23,153 @@ import { stringOffset } from "@/engine/fretboard/geometry";
 /** Height of the body's top face (the fingerboard's top is y = 0). */
 export const BODY_TOP = -0.075;
 /** Headstock face height and thickness (inches): flat, set just below the fingerboard. */
-const HEAD_TOP = -0.035;
-const HEAD_THICKNESS = 0.55;
+const HEAD_TOP = -0.06;
+export const HEAD_THICKNESS = 0.55;
 const CHROME = "#cfd2d7";
+
+/** Top of the maple neck (= underside of the fingerboard); the headstock face is flush with it. */
+export const NECK_TOP = -0.06;
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Neck and headstock as ONE continuous surface (no seam at the nut), the way a maple neck is
+ * carved from one piece. Stations run along x from the headstock tip to the body; each
+ * cross-section has a flat top (flush with the fingerboard's underside / headstock face) with
+ * rounded edges, and a bottom that is flat on the headstock and becomes the neck's round "C"
+ * just past the nut, with a slight thickening (volute) where the two meet.
+ */
+export function neckAndHeadGeometry(
+  scaleLength: number,
+  headOutline: readonly Pt[],
+  toX: number,
+  neckHalfWidth: (x: number) => number,
+  headDepth: number,
+): THREE.BufferGeometry {
+  const k = inch(scaleLength);
+  // Headstock edges as functions of x: split the smoothed outline at its tip.
+  const curve = new THREE.CatmullRomCurve3(
+    headOutline.map((p) => {
+      const q = headToScene(p, scaleLength);
+      return new THREE.Vector3(q.x, q.z, 0);
+    }),
+    true,
+    "centripetal",
+  );
+  const pts = curve.getPoints(600).map((v) => ({ x: v.x, z: v.y }));
+  let tip = 0;
+  pts.forEach((p, i) => p.x < pts[tip]!.x && (tip = i));
+  const tipX = pts[tip]!.x;
+  // Walk from the tip both ways round the outline until reaching the nut end: those are the two
+  // edges. (Splitting by the sign of z would fail: the tip curls across the centre line.)
+  const maxX = Math.max(...pts.map((p) => p.x));
+  const walk = (dir: 1 | -1) => {
+    const out: { x: number; z: number }[] = [];
+    for (let i = 0, j = tip; i < pts.length; i++, j = (j + dir + pts.length) % pts.length) {
+      out.push(pts[j]!);
+      if (pts[j]!.x >= maxX - 1e-4) break;
+    }
+    return out;
+  };
+  const edgeA = walk(1);
+  const edgeB = walk(-1);
+  const meanZ = (e: { z: number }[]) => e.reduce((s, p) => s + p.z, 0) / e.length;
+  const [bass, treble] = meanZ(edgeA) > meanZ(edgeB) ? [edgeA, edgeB] : [edgeB, edgeA];
+  const edgeAt = (side: { x: number; z: number }[], x: number, fallback: number) => {
+    let best = fallback;
+    let bestD = Infinity;
+    for (let i = 0; i + 1 < side.length; i++) {
+      const a = side[i]!;
+      const b = side[i + 1]!;
+      if ((a.x - x) * (b.x - x) <= 0 && a.x !== b.x) {
+        const z = a.z + ((b.z - a.z) * (x - a.x)) / (b.x - a.x);
+        const d = Math.abs(z - fallback);
+        if (d < bestD) {
+          bestD = d;
+          best = z;
+        }
+      }
+    }
+    return best;
+  };
+
+  const HEAD_STATIONS = 140;
+  const NECK_STATIONS = 110;
+  const RING = 48; // per half
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const stations: number[] = [];
+  for (let i = 0; i <= HEAD_STATIONS; i++) {
+    // denser near the tip so its rounded end stays smooth
+    const t = i / HEAD_STATIONS;
+    stations.push(tipX + 0.0005 + (0 - tipX - 0.0005) * (1 - Math.pow(1 - t, 1.6)));
+  }
+  for (let i = 1; i <= NECK_STATIONS; i++) stations.push((toX * i) / NECK_STATIONS);
+
+  const nw0 = neckHalfWidth(0);
+  for (const x of stations) {
+    let zc: number;
+    let a: number;
+    let depth: number;
+    let nb: number; // bottom exponent: large = flat with rounded edges, 2 = round "C"
+    if (x <= 0) {
+      const hi = edgeAt(bass, x, nw0);
+      const lo = edgeAt(treble, x, -nw0);
+      zc = (hi + lo) / 2;
+      a = Math.max(0.0005, (hi - lo) / 2);
+      // a slight volute just behind the nut
+      const v = smoothstep(-0.9 * k, 0, x) * (1 - smoothstep(0, 0.15 * k, x));
+      depth = headDepth * (1 + 0.06 * v);
+      nb = 10;
+    } else {
+      const b = smoothstep(0, 2.0 * k, x);
+      zc = 0;
+      a = neckHalfWidth(x);
+      const neckDepth = (0.58 + 0.1 * Math.min(1, x / (scaleLength / 2))) * k;
+      depth = headDepth * 1.06 + (neckDepth - headDepth * 1.06) * b;
+      nb = 10 - 8 * b;
+    }
+    // rounded top edges (the headstock face's edge); kept small and never wider than the station
+    const e = Math.min(0.09 * k, a * 0.9, depth * 0.45);
+    const NT = 12;
+    // top half: θ 0 → π (right edge → over the top → left edge)
+    for (let j = 0; j <= RING; j++) {
+      const th = (Math.PI * j) / RING;
+      const c = Math.cos(th);
+      const sn = Math.sin(th);
+      pos.push(x, NECK_TOP - e + e * Math.pow(sn, 2 / NT), zc + a * Math.sign(c) * Math.pow(Math.abs(c), 2 / NT));
+    }
+    // bottom half: θ π → 2π (left edge → under → right edge); skip duplicated end points
+    for (let j = 1; j < RING; j++) {
+      const th = Math.PI + (Math.PI * j) / RING;
+      const c = Math.cos(th);
+      const sn = Math.abs(Math.sin(th));
+      pos.push(x, NECK_TOP - e - (depth - e) * Math.pow(sn, 2 / nb), zc + a * Math.sign(c) * Math.pow(Math.abs(c), 2 / nb));
+    }
+  }
+  const per = 2 * RING; // points per station (closed ring)
+  for (let i = 0; i + 1 < stations.length; i++) {
+    for (let j = 0; j < per; j++) {
+      const a = i * per + j;
+      const b = i * per + ((j + 1) % per);
+      const c = a + per;
+      const d = b + per;
+      idx.push(a, c, b, b, c, d); // outward-facing (normal = Δx × ring tangent)
+    }
+  }
+  // close the tip with a fan to its centre
+  const tipCentre = pos.length / 3;
+  pos.push(stations[0]! - 0.0004, NECK_TOP - headDepth / 2, edgeAt(bass, stations[0]!, 0));
+  for (let j = 0; j < per; j++) idx.push(tipCentre, (j + 1) % per, j);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
 
 /** Our own logo decal for the headstock face (dark ink, transparent background). */
 function logoTexture(): THREE.CanvasTexture {
@@ -183,19 +327,16 @@ export function SStyleGuitar({ spec, scaleLength: L, stringCount, finish, pickgu
     const bodyShape = smoothShape(spec.outline, (p) => toScene(p, L));
     const body = smoothSlab(slab(bodyShape, spec.thickness * k, spec.edgeRadius * k), 0, -spec.thickness * k);
     const guard = slab(smoothShape(spec.pickguard, (p) => toScene(p, L), 200), 0.09 * k);
-    const headShape = smoothShape(spec.headstock, (p) => headToScene(p, L), 160);
-    const head = smoothSlab(slab(headShape, HEAD_THICKNESS * k, 0.1 * k), 0, -HEAD_THICKNESS * k);
     const logo = logoTexture();
     const map = fin.center ? sunburstTexture(bodyShape, toScene({ u: 1.2, v: 0 }, L).x, fin) : null;
     const jackPlate = spec.jackPlate ? slab(smoothShape(spec.jackPlate, (p) => toScene(p, L), 80), 0.03 * k) : null;
-    return { body, guard, head, map, jackPlate, logo };
+    return { body, guard, map, jackPlate, logo };
   }, [spec, L, k, fin]);
 
   useEffect(
     () => () => {
       parts.body.dispose();
       parts.guard.dispose();
-      parts.head.dispose();
       parts.map?.dispose();
       parts.jackPlate?.dispose();
       parts.logo.dispose();
@@ -330,9 +471,6 @@ export function SStyleGuitar({ spec, scaleLength: L, stringCount, finish, pickgu
         );
       })}
       {/* headstock: maple face, logo decal, tuners, string tree, strings from the nut to the posts */}
-      <mesh geometry={parts.head} position={[0, HEAD_TOP, 0]}>
-        <meshPhysicalMaterial color="#d8a967" roughness={0.42} clearcoat={0.9} clearcoatRoughness={0.1} />
-      </mesh>
       {(() => {
         const c = headToScene({ u: -4.1, v: -0.2 }, L);
         return (

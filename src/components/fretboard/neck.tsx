@@ -10,7 +10,7 @@ import {
 } from "@/engine/fretboard/geometry";
 import { bodySpec, inch, type BodyFinish, type GuitarStyle, type PickguardColor } from "@/engine/fretboard/body-styles";
 import { labelTexture } from "./labels";
-import { SStyleGuitar, StudioEnvironment } from "./s-style";
+import { HEAD_THICKNESS, NECK_TOP, neckAndHeadGeometry, SStyleGuitar, StudioEnvironment } from "./s-style";
 
 export const BOARD_MARGIN = 0.05;
 
@@ -54,13 +54,19 @@ export function Neck({ scaleLength: L, visibleFrets: requestedFrets, stringCount
   const geo = useMemo(() => {
     const hw = (x: number) => boardHalfWidth(x, L);
     const board = taperedSlab(-0.02, boardEnd, hw(0), hw(boardEnd), 0.06);
-    const neckBack = taperedSlab(-0.02, boardEnd, hw(0) - 0.01, hw(boardEnd) - 0.01, 0.16);
-    neckBack.translate(0, -0.06, 0);
+    let neckBack: THREE.BufferGeometry;
+    if (spec) {
+      // Rounded neck that flows into the headstock (starts inside it, ends inside the body).
+      neckBack = neckAndHeadGeometry(L, spec.headstock, boardEnd, hw, HEAD_THICKNESS * inch(L));
+    } else {
+      neckBack = taperedSlab(-0.02, boardEnd, hw(0) - 0.01, hw(boardEnd) - 0.01, 0.16);
+      neckBack.translate(0, -0.06, 0);
+    }
     const head = taperedSlab(-1.25, -0.02, hw(0) + 0.1, hw(0), 0.07);
     const body = new THREE.ShapeGeometry(bodyShape(boardEnd - 0.4, L));
     body.rotateX(Math.PI / 2);
     return { board, neckBack, head, body };
-  }, [L, boardEnd]);
+  }, [L, boardEnd, spec]);
 
   const frets = useMemo(
     () =>
@@ -92,7 +98,7 @@ export function Neck({ scaleLength: L, visibleFrets: requestedFrets, stringCount
       </mesh>
       <mesh geometry={geo.neckBack}>
         {spec ? (
-          <meshPhysicalMaterial color="#d6a668" roughness={0.45} clearcoat={0.8} clearcoatRoughness={0.15} />
+          <meshPhysicalMaterial color="#d8a967" roughness={0.42} clearcoat={0.9} clearcoatRoughness={0.1} />
         ) : (
           <meshStandardMaterial color="#6b4423" roughness={0.6} />
         )}
@@ -126,9 +132,9 @@ export function Neck({ scaleLength: L, visibleFrets: requestedFrets, stringCount
       </mesh>
       </>
       )}
-      {/* nut */}
-      <mesh position={[-0.01, 0.025, 0]}>
-        <boxGeometry args={[0.03, 0.05, boardHalfWidth(0, L) * 2]} />
+      {/* nut (on a real neck it stands on the headstock face, in front of the fingerboard) */}
+      <mesh position={[-0.01, spec ? (0.05 + NECK_TOP) / 2 : 0.025, 0]}>
+        <boxGeometry args={[0.03, spec ? 0.05 - NECK_TOP : 0.05, boardHalfWidth(0, L) * 2]} />
         <meshStandardMaterial color="#e9e2cf" roughness={0.4} />
       </mesh>
       {/* frets */}

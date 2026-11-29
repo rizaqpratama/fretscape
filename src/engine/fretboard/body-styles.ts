@@ -106,7 +106,8 @@ export const S_STYLE: BodySpec = {
   // treble edge that tapers in one line to a tip angled toward the bass side. (Not the plan's
   // headstock: that silhouette is a registered trademark.)
   headstock: [
-    { u: 0, v: 0.88 },
+    // exactly the neck's width at the nut (the neck then flows in without a step)
+    { u: 0, v: 0.885 },
     { u: -0.4, v: 0.9 },
     { u: -1.0, v: 1.04 },
     { u: -1.8, v: 1.2 },
@@ -123,7 +124,7 @@ export const S_STYLE: BodySpec = {
     { u: -1.4, v: -0.64 },
     { u: -0.7, v: -0.8 },
     { u: -0.3, v: -0.87 },
-    { u: 0, v: -0.88 },
+    { u: 0, v: -0.885 },
   ],
   tuners: [0, 1, 2, 3, 4, 5].map((i) => ({ u: -1.45 - i * 1.0, v: 0.72 })),
 };

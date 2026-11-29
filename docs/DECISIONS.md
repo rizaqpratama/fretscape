@@ -406,4 +406,11 @@ avoids the trademarked rounded-tip silhouette. Hardware: chrome bushings and pos
 housings on the back, oval keys just past the bass edge, a string tree for the two highest
 strings, strings from the nut to each post (low string on the nearest post), and a "Fretscape"
 logo decal (our own mark).
+Neck–headstock transition: the neck and headstock are now ONE lofted surface
+(`neckAndHeadGeometry`), not a box neck butted against an extruded headstock (which left a
+step and a groove at the nut). Each cross-section has a flat top flush with the fingerboard's
+underside and the headstock face (the nut stands on it), rounded edges, and a bottom that is
+flat under the tuners and becomes a round "C" neck (0.58" → 0.68" deep) within 2" of the nut, with
+a slight volute behind the nut. The headstock's width at the nut equals the neck's. Its edges
+are found by walking the outline from the tip (the tip curls across the centre line).
 

@@ -91,6 +91,10 @@ tick ──TempoMap──▶ songSeconds ──÷ speed──▶ audioSeconds (A
 - Strings are cylinders with a vertex-shader standing wave between the fretted point
   and the bridge, excited on note start and decaying exponentially.
 - Labels are canvas-generated sprite textures (no runtime font downloads).
+- Guitar bodies are data in `engine/fretboard/body-styles.ts` (inches from the bridge saddle,
+  `toScene` maps into the scene) rendered by `components/fretboard/s-style.tsx`; `Neck` takes
+  `style`/`finish`/`pickguard` from the view settings. A procedural `RoomEnvironment` provides
+  reflections (D41).
 - The tab is SVG laid out once per song/track/width; the cursor and active-note
   highlighting are updated imperatively from `requestAnimationFrame`.
 

@@ -248,6 +248,9 @@ function ExportPanel({ onClose }: { onClose: () => void }) {
         leftHanded={view.leftHanded}
         labelMode={view.labelMode}
         angle={s.angle}
+        guitar={view.guitar}
+        finish={view.finish}
+        pickguard={view.pickguard}
         source={source}
         onReady={onReady}
       />

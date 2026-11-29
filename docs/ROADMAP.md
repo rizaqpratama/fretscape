@@ -68,6 +68,12 @@ Known limits (documented, honest):
 - ⏳ Notation overlay in video (alphaTab rendering per frame; attribution must stay visible, D31)
 - ⏳ Background music / voice-over track, multiple tracks on screen, custom fonts
 
+## Guitar models (between phases)
+- ✅ S-style double-cutaway body (default): sunburst / black / cream / red / seafoam / metallic
+  midnight, white / black / mint pickguard, three single coils, in-line headstock (D41)
+- ⏳ T-style single-cut, carved single-cut, acoustic dreadnought (procedural, generic shapes)
+- ⏳ Maple fingerboard option, 24-fret necks, wood-grain textures
+
 ## Phase 5 — SaaS readiness (only when needed)
 - ⏳ Auth, cloud sync, profiles, sharing, public exercise library, subscriptions
 

@@ -367,3 +367,23 @@ alphaTab attribution rule (D31) does not apply to video (notation is not rendere
 A one-second lead-in shows the first notes approaching; a two-second tail lets strings ring and
 fades the audio over its last 0.8 s.
 
+## D41 — Guitar bodies: procedural, generic "types", no trademarked shapes or names
+The guitar stays procedural (no model files): it scales with the fret formula, mirrors for
+left-handed players, frames per export and loads instantly. Bodies are pure data in
+`engine/fretboard/body-styles.ts` (inches from the bridge saddle line, unit-tested: size, horn
+asymmetry, reachable upper frets, hardware on the body and pickguard, pickups clear of the
+board), turned into Three.js geometry by `components/fretboard/s-style.tsx` (Catmull-Rom outline
+→ extruded body with rounded edges, procedural sunburst texture, clearcoat).
+Trademark care: **the names** (Stratocaster, Telecaster, Les Paul) and some **shapes** are
+protected. Fender holds the headstock silhouette; Gibson enforces its body shapes. Fender's own
+attempt to register the bare Strat/Tele body shapes was refused in the US. So styles are named by
+type ("S-style", "T-style", "carved single-cut"), outlines are our own drawings, and headstocks
+are generic. A future single-cut must not trace a Gibson outline.
+The S-style is the default: 22 frets (the neck is fixed by the body, so "Frets shown" now only
+frames the camera), maple neck and in-line headstock with strings running to the posts.
+A procedural `RoomEnvironment` (no HDR download) gives gloss and chrome real reflections; it is
+tilted and kept at low intensity because a top-down camera otherwise mirrors its ceiling panels
+and washes the finish out. Notes above fret 22 still render (floating past the board), which is
+honest but rare. "Simple" keeps the original body. T-style, single-cut and acoustic are listed
+as planned (disabled).
+

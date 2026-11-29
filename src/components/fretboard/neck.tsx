@@ -8,7 +8,9 @@ import {
   inlayFrets,
   stringOffset,
 } from "@/engine/fretboard/geometry";
+import { bodySpec, inch, type BodyFinish, type GuitarStyle, type PickguardColor } from "@/engine/fretboard/body-styles";
 import { labelTexture } from "./labels";
+import { SStyleGuitar, StudioEnvironment } from "./s-style";
 
 export const BOARD_MARGIN = 0.05;
 
@@ -17,6 +19,10 @@ export interface NeckProps {
   visibleFrets: number;
   stringCount: number;
   capo: number;
+  /** Body style; "classic" is the original simple body. */
+  style?: GuitarStyle;
+  finish?: BodyFinish;
+  pickguard?: PickguardColor;
 }
 
 /** Half-width of the fingerboard at distance x from the nut. */
@@ -39,8 +45,11 @@ function taperedSlab(x0: number, x1: number, hw0: number, hw1: number, depth: nu
 }
 
 /** Procedural guitar neck: fingerboard, frets, nut, inlays, headstock, body, bridge, capo. */
-export function Neck({ scaleLength: L, visibleFrets, stringCount, capo }: NeckProps) {
-  const boardEnd = fretDistance(L, visibleFrets) + 0.22;
+export function Neck({ scaleLength: L, visibleFrets: requestedFrets, stringCount, capo, style = "classic", finish = "sunburst", pickguard = "white" }: NeckProps) {
+  const spec = bodySpec(style);
+  // A real body fixes the neck: it always has all its frets, and the board ends just past the last.
+  const visibleFrets = spec ? spec.frets : requestedFrets;
+  const boardEnd = spec ? fretDistance(L, spec.frets) + 0.3 * inch(L) : fretDistance(L, visibleFrets) + 0.22;
 
   const geo = useMemo(() => {
     const hw = (x: number) => boardHalfWidth(x, L);
@@ -82,8 +91,20 @@ export function Neck({ scaleLength: L, visibleFrets, stringCount, capo }: NeckPr
         <meshStandardMaterial color="#3a2418" roughness={0.85} />
       </mesh>
       <mesh geometry={geo.neckBack}>
-        <meshStandardMaterial color="#6b4423" roughness={0.6} />
+        {spec ? (
+          <meshPhysicalMaterial color="#d6a668" roughness={0.45} clearcoat={0.8} clearcoatRoughness={0.15} />
+        ) : (
+          <meshStandardMaterial color="#6b4423" roughness={0.6} />
+        )}
       </mesh>
+      {spec && (
+        <>
+          <StudioEnvironment />
+          <SStyleGuitar spec={spec} scaleLength={L} stringCount={stringCount} finish={finish} pickguard={pickguard} />
+        </>
+      )}
+      {!spec && (
+      <>
       <mesh geometry={geo.head} position={[0, -0.01, 0]}>
         <meshStandardMaterial color="#1c1410" roughness={0.5} />
       </mesh>
@@ -103,6 +124,8 @@ export function Neck({ scaleLength: L, visibleFrets, stringCount, capo }: NeckPr
         <boxGeometry args={[0.14, 0.08, bridgeHalf * 2]} />
         <meshStandardMaterial color="#9aa0a8" metalness={0.8} roughness={0.3} />
       </mesh>
+      </>
+      )}
       {/* nut */}
       <mesh position={[-0.01, 0.025, 0]}>
         <boxGeometry args={[0.03, 0.05, boardHalfWidth(0, L) * 2]} />
@@ -142,7 +165,7 @@ export function Neck({ scaleLength: L, visibleFrets, stringCount, capo }: NeckPr
         </mesh>
       )}
       {/* tuning pegs (decorative) */}
-      {Array.from({ length: stringCount }, (_, i) => (
+      {!spec && Array.from({ length: stringCount }, (_, i) => (
         <mesh key={`peg${i}`} position={[-0.25 - i * 0.16, 0.03, (i % 2 === 0 ? -1 : 1) * 0.26]}>
           <cylinderGeometry args={[0.035, 0.035, 0.06, 16]} />
           <meshStandardMaterial color="#b9bec6" metalness={0.85} roughness={0.25} />

@@ -5,10 +5,12 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tip } from "@/components/ui/tooltip";
+import { FINISHES, PICKGUARDS, type BodyFinish, type GuitarStyle, type PickguardColor } from "@/engine/fretboard/body-styles";
 import { useProjectStore, type LabelMode } from "@/stores/project-store";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -65,6 +67,53 @@ export function SettingsDialog() {
               </ToggleGroupItem>
             </ToggleGroup>
           </Row>
+          <Row label="Guitar" hint="Body style of the 3D guitar">
+            <Select value={view.guitar} onValueChange={(v) => setView({ guitar: v as GuitarStyle })}>
+              <SelectTrigger className="h-8 w-48 text-xs" aria-label="Guitar body">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="s-style">S-style (double cutaway)</SelectItem>
+                <SelectItem value="classic">Simple</SelectItem>
+                <SelectItem value="t-style" disabled>
+                  T-style (single cutaway) · planned
+                </SelectItem>
+                <SelectItem value="single-cut" disabled>
+                  Carved single-cut · planned
+                </SelectItem>
+                <SelectItem value="acoustic" disabled>
+                  Acoustic dreadnought · planned
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </Row>
+          {view.guitar !== "classic" && (
+            <>
+              <Row label="Finish">
+                <Select value={view.finish} onValueChange={(v) => setView({ finish: v as BodyFinish })}>
+                  <SelectTrigger className="h-8 w-48 text-xs" aria-label="Body finish">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(FINISHES).map(([id, f]) => (
+                      <SelectItem key={id} value={id}>
+                        {f.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Row>
+              <Row label="Pickguard">
+                <ToggleGroup type="single" value={view.pickguard} onValueChange={(v) => v && setView({ pickguard: v as PickguardColor })}>
+                  {Object.entries(PICKGUARDS).map(([id, p]) => (
+                    <ToggleGroupItem key={id} value={id}>
+                      {p.label}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </Row>
+            </>
+          )}
           <Row label="Upcoming notes" hint="Show notes before they are played">
             <Switch checked={view.showUpcoming} onCheckedChange={(v) => setView({ showUpcoming: v })} aria-label="Upcoming notes" />
           </Row>
@@ -86,7 +135,11 @@ export function SettingsDialog() {
               aria-label="String vibration"
             />
           </Row>
-          <Row label={`Frets shown: ${view.visibleFrets}`} hint={`This track has ${track.fretCount} frets`}>
+          <Row label={`Frets shown: ${view.visibleFrets}`} hint={
+              view.guitar === "classic"
+                ? `This track has ${track.fretCount} frets`
+                : "How much of the neck the camera frames (this guitar has 22 frets)"
+            }>
             <Slider
               className="w-40"
               min={12}

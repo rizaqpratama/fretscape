@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { BodyFinish, GuitarStyle, PickguardColor } from "@/engine/fretboard/body-styles";
 import { createDemoSong } from "@/engine/music/demo-songs";
 import type { Song } from "@/engine/music/schema";
 import type { TransportStatus } from "@/engine/playback/transport";
@@ -44,6 +45,10 @@ export interface ViewSettings {
   stringVibration: boolean;
   /** Frets drawn on the 3D neck. */
   visibleFrets: number;
+  /** Guitar body style, finish and pickguard (see engine/fretboard/body-styles). */
+  guitar: GuitarStyle;
+  finish: BodyFinish;
+  pickguard: PickguardColor;
 }
 
 export const DEFAULT_VIEW: ViewSettings = {
@@ -54,6 +59,9 @@ export const DEFAULT_VIEW: ViewSettings = {
   upcomingSeconds: 1.5,
   stringVibration: true,
   visibleFrets: 22,
+  guitar: "s-style",
+  finish: "sunburst",
+  pickguard: "white",
 };
 
 export interface Notice {

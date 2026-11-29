@@ -1,0 +1,280 @@
+"use client";
+
+import { RoundedBox } from "@react-three/drei";
+import { useThree } from "@react-three/fiber";
+import { useEffect, useMemo } from "react";
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import {
+  FINISHES,
+  headToScene,
+  inch,
+  PICKGUARDS,
+  toScene,
+  type BodyFinish,
+  type BodySpec,
+  type PickguardColor,
+  type Pt,
+} from "@/engine/fretboard/body-styles";
+import { stringOffset } from "@/engine/fretboard/geometry";
+
+/** Height of the body's top face (the fingerboard's top is y = 0). */
+export const BODY_TOP = -0.075;
+
+/** Smooth closed shape through the control points (Catmull-Rom), in scene x/z. */
+function smoothShape(points: readonly Pt[], map: (p: Pt) => { x: number; z: number }, segments = 240): THREE.Shape {
+  const curve = new THREE.CatmullRomCurve3(
+    points.map((p) => {
+      const s = map(p);
+      return new THREE.Vector3(s.x, s.z, 0);
+    }),
+    true,
+    "centripetal",
+  );
+  return new THREE.Shape(curve.getPoints(segments).map((v) => new THREE.Vector2(v.x, v.y)));
+}
+
+/** Extrude a scene-x/z shape downward from y = 0 (shape y → world z). */
+function slab(shape: THREE.Shape, depth: number, bevel = 0): THREE.ExtrudeGeometry {
+  const g = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.001, depth - 2 * bevel),
+    bevelEnabled: bevel > 0,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelOffset: -bevel,
+    bevelSegments: 8,
+  });
+  g.rotateX(Math.PI / 2);
+  g.translate(0, -bevel, 0);
+  return g;
+}
+
+function bbox(shape: THREE.Shape) {
+  const pts = shape.getPoints();
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+
+/** Sunburst: amber centre over the lower bout, darkening to the edges (an original gradient). */
+function sunburstTexture(shape: THREE.Shape, centerX: number, finish: { base: string; center?: string }): THREE.CanvasTexture {
+  const b = bbox(shape);
+  const w = b.maxX - b.minX;
+  const h = b.maxY - b.minY;
+  const N = 512;
+  const c = document.createElement("canvas");
+  c.width = N;
+  c.height = N;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = finish.base;
+  ctx.fillRect(0, 0, N, N);
+  const cx = ((centerX - b.minX) / w) * N;
+  const cy = (1 - (0 - b.minY) / h) * N;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, w / h); // elliptical: the body is longer than wide
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, N * 0.62);
+  g.addColorStop(0, finish.center ?? "#e3a33c");
+  g.addColorStop(0.42, "#c4651f");
+  g.addColorStop(0.68, "#6a2310");
+  g.addColorStop(0.86, finish.base);
+  g.addColorStop(1, finish.base);
+  ctx.fillStyle = g;
+  ctx.fillRect(-N * 2, -N * 2, N * 4, N * 4);
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  // ExtrudeGeometry's cap UVs are the shape's own coordinates; map the bounding box to 0..1.
+  tex.repeat.set(1 / w, 1 / h);
+  tex.offset.set(-b.minX / w, -b.minY / h);
+  return tex;
+}
+
+/**
+ * A neutral studio environment for reflections (procedural, no image download): glossy
+ * finishes, chrome hardware and fret wire pick up highlights instead of looking flat.
+ */
+export function StudioEnvironment({ intensity = 0.28 }: { intensity?: number }) {
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    const { gl, scene } = get();
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    const env = pmrem.fromScene(room, 0.04).texture;
+    scene.environment = env;
+    scene.environmentIntensity = intensity;
+    // Tilt the room so its ceiling panels catch the body at an angle instead of mirroring
+    // straight into a top-down camera.
+    scene.environmentRotation.set(0.85, 0.4, 0);
+    return () => {
+      scene.environment = null;
+      env.dispose();
+      room.dispose();
+      pmrem.dispose();
+    };
+  }, [get, intensity]);
+  return null;
+}
+
+export interface SStyleProps {
+  spec: BodySpec;
+  scaleLength: number;
+  stringCount: number;
+  finish: BodyFinish;
+  pickguard: PickguardColor;
+}
+
+/** Body, pickguard, electronics, bridge and headstock of an S-style electric. */
+export function SStyleGuitar({ spec, scaleLength: L, stringCount, finish, pickguard }: SStyleProps) {
+  const k = inch(L);
+  const fin = FINISHES[finish];
+  const guardColor = PICKGUARDS[pickguard].color;
+  const hardware = pickguard === "black" ? "#16171a" : "#efeee8";
+
+  const parts = useMemo(() => {
+    const bodyShape = smoothShape(spec.outline, (p) => toScene(p, L));
+    const body = slab(bodyShape, spec.thickness * k, spec.edgeRadius * k);
+    const guard = slab(smoothShape(spec.pickguard, (p) => toScene(p, L), 200), 0.09 * k);
+    const headShape = smoothShape(spec.headstock, (p) => headToScene(p, L), 160);
+    const head = slab(headShape, 0.55 * k, 0.06 * k);
+    const map = fin.center ? sunburstTexture(bodyShape, toScene({ u: 1.2, v: 0 }, L).x, fin) : null;
+    return { body, guard, head, map };
+  }, [spec, L, k, fin]);
+
+  useEffect(
+    () => () => {
+      parts.body.dispose();
+      parts.guard.dispose();
+      parts.head.dispose();
+      parts.map?.dispose();
+    },
+    [parts],
+  );
+
+  // Strings across each pickup / saddle line (aligned with the animated strings).
+  const across = (x: number) => Array.from({ length: stringCount }, (_, i) => stringOffset(i, stringCount, x, L));
+  const tuners = useMemo(() => {
+    // Low string on the post nearest the nut, as on in-line headstocks.
+    const n = stringCount;
+    const step = Math.min(1.0, 5.4 / Math.max(1, n - 1));
+    return Array.from({ length: n }, (_, j) => {
+      const p = headToScene({ u: -1.45 - j * step, v: spec.tuners[0]?.v ?? 0.75 }, L);
+      return { ...p, string: n - 1 - j };
+    });
+  }, [stringCount, L, spec]);
+
+  const bridge = spec.bridge;
+  const bridgeFront = toScene({ u: bridge.front, v: 0 }, L).x;
+  const bridgeBack = toScene({ u: bridge.back, v: 0 }, L).x;
+  const guardTop = BODY_TOP + 0.09 * k;
+
+  return (
+    <group>
+      {/* body */}
+      <mesh geometry={parts.body} position={[0, BODY_TOP, 0]} castShadow receiveShadow>
+        <meshPhysicalMaterial
+          color={parts.map ? "#ffffff" : fin.base}
+          map={parts.map}
+          roughness={fin.metallic ? 0.32 : 0.42}
+          metalness={fin.metallic ? 0.55 : 0}
+          clearcoat={0.7}
+          clearcoatRoughness={0.12}
+        />
+      </mesh>
+      {/* pickguard */}
+      <mesh geometry={parts.guard} position={[0, guardTop, 0]}>
+        <meshPhysicalMaterial color={guardColor} roughness={0.35} clearcoat={0.6} clearcoatRoughness={0.2} />
+      </mesh>
+      {/* single-coil pickups with a pole piece under each string */}
+      {spec.pickups.map((p, idx) => {
+        const c = toScene(p, L);
+        return (
+          <group key={idx} position={[c.x, guardTop, c.z]} rotation={[0, (-p.angle * Math.PI) / 180, 0]}>
+            <RoundedBox args={[p.width * k, 0.16 * k, p.length * k]} radius={0.06 * k} smoothness={3} position={[0, 0.08 * k, 0]}>
+              <meshStandardMaterial color={hardware} roughness={0.45} />
+            </RoundedBox>
+            {across(c.x).map((z, i) => (
+              <mesh key={i} position={[0, 0.165 * k, z]}>
+                <cylinderGeometry args={[0.09 * k, 0.09 * k, 0.02 * k, 12]} />
+                <meshStandardMaterial color="#c5c9cf" metalness={0.9} roughness={0.25} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+      {/* bridge plate and saddles */}
+      <mesh position={[(bridgeFront + bridgeBack) / 2, BODY_TOP + 0.03 * k, 0]}>
+        <boxGeometry args={[bridgeBack - bridgeFront, 0.06 * k, bridge.halfWidth * 2 * k]} />
+        <meshStandardMaterial color="#c9ccd1" metalness={0.95} roughness={0.2} />
+      </mesh>
+      {across(L).map((z, i) => (
+        <mesh key={`s${i}`} position={[L + 0.12 * k, (BODY_TOP + 0.058) / 2, z]}>
+          <boxGeometry args={[0.55 * k, 0.058 - BODY_TOP, Math.max(0.012, (bridge.halfWidth * 2 * k) / Math.max(6, stringCount) - 0.006)]} />
+          <meshStandardMaterial color="#d3d6db" metalness={0.95} roughness={0.18} />
+        </mesh>
+      ))}
+      {/* knobs, selector, jack */}
+      {spec.knobs.map((kp, i) => {
+        const c = toScene(kp, L);
+        return (
+          <mesh key={`k${i}`} position={[c.x, guardTop + 0.3 * k, c.z]}>
+            <cylinderGeometry args={[0.4 * k, 0.45 * k, 0.6 * k, 28]} />
+            <meshStandardMaterial color={hardware} roughness={0.4} />
+          </mesh>
+        );
+      })}
+      {(() => {
+        const c = toScene(spec.selector, L);
+        return (
+          <mesh position={[c.x, guardTop + 0.18 * k, c.z]} rotation={[0, (spec.selector.angle * Math.PI) / 180, 0]}>
+            <boxGeometry args={[0.18 * k, 0.36 * k, 0.5 * k]} />
+            <meshStandardMaterial color={hardware} roughness={0.4} />
+          </mesh>
+        );
+      })()}
+      {(() => {
+        const c = toScene(spec.jack, L);
+        return (
+          <group position={[c.x, BODY_TOP, c.z]}>
+            <mesh position={[0, 0.01 * k, 0]}>
+              <cylinderGeometry args={[0.42 * k, 0.42 * k, 0.04 * k, 32]} />
+              <meshStandardMaterial color="#c9ccd1" metalness={0.95} roughness={0.2} />
+            </mesh>
+            <mesh position={[0, 0.03 * k, 0]}>
+              <cylinderGeometry args={[0.16 * k, 0.16 * k, 0.02 * k, 20]} />
+              <meshStandardMaterial color="#050506" />
+            </mesh>
+          </group>
+        );
+      })()}
+      {/* headstock, tuners and the strings running from the nut to the posts */}
+      <mesh geometry={parts.head} position={[0, -0.035, 0]}>
+        <meshPhysicalMaterial color="#d6a668" roughness={0.45} clearcoat={0.8} clearcoatRoughness={0.15} />
+      </mesh>
+      {tuners.map((t, i) => {
+        const nutZ = stringOffset(t.string, stringCount, 0, L);
+        const from = new THREE.Vector3(-0.02, 0.03, nutZ);
+        const to = new THREE.Vector3(t.x, 0.0, t.z);
+        const mid = from.clone().add(to).multiplyScalar(0.5);
+        const len = from.distanceTo(to);
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+        return (
+          <group key={`t${i}`}>
+            <mesh position={[t.x, -0.035 + 0.06 * k, t.z]}>
+              <cylinderGeometry args={[0.13 * k, 0.15 * k, 0.5 * k, 16]} />
+              <meshStandardMaterial color="#c9ccd1" metalness={0.95} roughness={0.2} />
+            </mesh>
+            <mesh position={[t.x, -0.035 - 0.25 * k, t.z + 0.85 * k]}>
+              <boxGeometry args={[0.5 * k, 0.12 * k, 0.55 * k]} />
+              <meshStandardMaterial color="#d8dbe0" metalness={0.9} roughness={0.22} />
+            </mesh>
+            <mesh position={mid} quaternion={q}>
+              <cylinderGeometry args={[0.0035, 0.0035, len, 6]} />
+              <meshStandardMaterial color={t.string < 2 ? "#cfd3d8" : "#c8a96a"} metalness={0.9} roughness={0.3} />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}

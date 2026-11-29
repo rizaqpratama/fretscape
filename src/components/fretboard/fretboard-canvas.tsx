@@ -114,7 +114,15 @@ export function FretboardCanvas() {
         <directionalLight position={[-4, 3, -3]} intensity={0.5} color="#9fb8ff" />
         {/* Left-handed: mirror the whole instrument. Sprites (labels) are unaffected by negative scale. */}
         <group scale={[mirror, 1, 1]}>
-          <Neck scaleLength={L} visibleFrets={visibleFrets} stringCount={track.tuning.length} capo={track.capo} />
+          <Neck
+            scaleLength={L}
+            visibleFrets={visibleFrets}
+            stringCount={track.tuning.length}
+            capo={track.capo}
+            style={view.guitar}
+            finish={view.finish}
+            pickguard={view.pickguard}
+          />
           <LiveLayer
             track={track}
             scaleLength={L}

@@ -8,6 +8,7 @@ import { LiveLayer, type FrameSource } from "@/components/fretboard/live-layer";
 import { Neck } from "@/components/fretboard/neck";
 import { DEFAULT_SCALE_LENGTH, fretDistance } from "@/engine/fretboard/geometry";
 import { exportCamera, type ExportAngle } from "@/engine/export/camera";
+import type { BodyFinish, GuitarStyle, PickguardColor } from "@/engine/fretboard/body-styles";
 import type { Track } from "@/engine/music/schema";
 import type { LabelMode } from "@/stores/project-store";
 
@@ -27,6 +28,9 @@ export interface ExportStageProps {
   leftHanded: boolean;
   labelMode: LabelMode;
   angle: ExportAngle;
+  guitar: GuitarStyle;
+  finish: BodyFinish;
+  pickguard: PickguardColor;
   source: FrameSource;
   onReady: (r: StageRenderer | null) => void;
 }
@@ -94,7 +98,15 @@ export function ExportStage(props: ExportStageProps) {
         <directionalLight position={[3, 6, 4]} intensity={1.6} />
         <directionalLight position={[-4, 3, -3]} intensity={0.5} color="#9fb8ff" />
         <group scale={[mirror, 1, 1]}>
-          <Neck scaleLength={L} visibleFrets={visibleFrets} stringCount={track.tuning.length} capo={track.capo} />
+          <Neck
+            scaleLength={L}
+            visibleFrets={visibleFrets}
+            stringCount={track.tuning.length}
+            capo={track.capo}
+            style={props.guitar}
+            finish={props.finish}
+            pickguard={props.pickguard}
+          />
           <LiveLayer
             track={track}
             scaleLength={L}

@@ -163,3 +163,27 @@ test("switches between all five view modes", async ({ page }) => {
     await page.waitForFunction((b) => window.__fretscape!.frame().frames > b + 3, before);
   }
 });
+
+test("switches the guitar body, finish and pickguard", async ({ page }) => {
+  await boot(page);
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("combobox", { name: "Guitar body" })).toContainText("S-style");
+  // Planned styles are listed but not selectable.
+  await page.getByRole("combobox", { name: "Guitar body" }).click();
+  await expect(page.getByRole("option", { name: /T-style.*planned/ })).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("option", { name: "Simple" }).click();
+  await expect(page.getByRole("combobox", { name: "Body finish" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Guitar body" }).click();
+  await page.getByRole("option", { name: /S-style/ }).click();
+  await page.getByRole("combobox", { name: "Body finish" }).click();
+  await page.getByRole("option", { name: /Midnight/ }).click();
+  await page.getByRole("radio", { name: "Black" }).click();
+  await page.keyboard.press("Escape");
+  // The scene keeps rendering after the swaps.
+  const before = await page.evaluate(() => window.__fretscape!.frame().frames);
+  await page.waitForFunction((n) => window.__fretscape!.frame().frames > n + 5, before);
+  // …and the choice is remembered.
+  await page.reload();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("combobox", { name: "Body finish" })).toContainText("Midnight");
+});

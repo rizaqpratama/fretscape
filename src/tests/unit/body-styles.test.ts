@@ -5,13 +5,24 @@ import { DEFAULT_SCALE_LENGTH, fretDistance } from "@/engine/fretboard/geometry"
 const S = S_STYLE;
 
 describe("S-style body", () => {
-  it("is a sensible size for a solid body (≈ 16 × 12.7 in)", () => {
+  it("matches the published body size (≈ 18.1 × 12.7 in, from the 1:1 plan)", () => {
     const us = S.outline.map((p) => p.u);
     const vs = S.outline.map((p) => p.v);
-    expect(Math.max(...us) - Math.min(...us)).toBeGreaterThan(15);
-    expect(Math.max(...us) - Math.min(...us)).toBeLessThan(17);
-    expect(Math.max(...vs) - Math.min(...vs)).toBeGreaterThan(12);
-    expect(Math.max(...vs) - Math.min(...vs)).toBeLessThan(13.5);
+    expect(Math.max(...us) - Math.min(...us)).toBeCloseTo(18.1, 1);
+    expect(Math.max(...vs) - Math.min(...vs)).toBeCloseTo(12.74, 1);
+  });
+
+  it("has the S-style landmarks: bass horn to the 12th fret, neck joint near fret 16", () => {
+    const fretAt = (u: number) => 12 * Math.log2(25.5 / -u);
+    const hornTip = Math.min(...S.outline.map((p) => p.u));
+    expect(fretAt(hornTip)).toBeGreaterThan(12);
+    expect(fretAt(hornTip)).toBeLessThan(13.5);
+    // where the outline meets the neck (|v| ≈ half the pocket width)
+    const atNeck = (side: number) => S.outline.filter((p) => side * p.v > 0.9 && side * p.v < 1.25).map((p) => p.u);
+    expect(fretAt(Math.min(...atNeck(1)))).toBeGreaterThan(15);
+    expect(fretAt(Math.min(...atNeck(1)))).toBeLessThan(17.5);
+    expect(fretAt(Math.min(...atNeck(-1)))).toBeGreaterThan(18);
+    expect(fretAt(Math.min(...atNeck(-1)))).toBeLessThan(21);
   });
 
   it("has a longer bass horn than treble horn (offset double cutaway)", () => {
@@ -20,16 +31,16 @@ describe("S-style body", () => {
     expect(bassTip).toBeLessThan(trebleTip - 1);
   });
 
-  it("leaves the upper frets reachable: the cutaways clear the neck up to fret 20", () => {
-    const neckHalf = 1.15;
-    for (const side of [1, -1]) expect(insidePolygon({ u: -fretFromBridge(20), v: side * (neckHalf + 0.15) }, S.outline)).toBe(false);
+  it("leaves the treble cutaway open beside the neck up to fret 18", () => {
+    expect(insidePolygon({ u: -fretFromBridge(18), v: -1.4 }, S.outline)).toBe(false);
+    expect(insidePolygon({ u: -fretFromBridge(15), v: 1.4 }, S.outline)).toBe(false);
   });
 
   it("holds the bridge, pickups, knobs, selector and jack on the body", () => {
     const b = S.bridge;
     for (const u of [b.front, b.back]) for (const v of [-b.halfWidth, b.halfWidth]) expect(insidePolygon({ u, v }, S.outline)).toBe(true);
     for (const p of S.pickups) for (const c of pickupCorners(p)) expect(insidePolygon(c, S.outline)).toBe(true);
-    for (const k of [...S.knobs, S.selector, S.jack]) expect(insidePolygon(k, S.outline)).toBe(true);
+    for (const k of [...S.knobs, S.selector, S.jack, ...(S.jackPlate ?? []), ...(S.screws ?? [])]) expect(insidePolygon(k, S.outline)).toBe(true);
   });
 
   it("mounts pickups, knobs and selector on the pickguard, which stays clear of the bridge", () => {

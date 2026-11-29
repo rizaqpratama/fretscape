@@ -5,10 +5,12 @@ import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   FINISHES,
   headToScene,
   inch,
+  insidePolygon,
   PICKGUARDS,
   toScene,
   type BodyFinish,
@@ -47,6 +49,31 @@ function slab(shape: THREE.Shape, depth: number, bevel = 0): THREE.ExtrudeGeomet
   g.rotateX(Math.PI / 2);
   g.translate(0, -bevel, 0);
   return g;
+}
+
+/**
+ * Smooth-shade a bevelled slab: weld the vertices and average normals so the rounded edge reads
+ * as a curve (ExtrudeGeometry is faceted), but keep the flat top and bottom faces exactly flat,
+ * and project UVs from above (shape coordinates) so a finish texture wraps over the edge.
+ */
+function smoothSlab(g: THREE.BufferGeometry, top: number, bottom: number): THREE.BufferGeometry {
+  g.deleteAttribute("normal");
+  g.deleteAttribute("uv");
+  const m = mergeVertices(g, 1e-6);
+  g.dispose();
+  m.computeVertexNormals();
+  const pos = m.getAttribute("position");
+  const nor = m.getAttribute("normal");
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (Math.abs(y - top) < 1e-5) nor.setXYZ(i, 0, 1, 0);
+    else if (Math.abs(y - bottom) < 1e-5) nor.setXYZ(i, 0, -1, 0);
+    uv[2 * i] = pos.getX(i);
+    uv[2 * i + 1] = pos.getZ(i);
+  }
+  m.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return m;
 }
 
 function bbox(shape: THREE.Shape) {
@@ -133,12 +160,13 @@ export function SStyleGuitar({ spec, scaleLength: L, stringCount, finish, pickgu
 
   const parts = useMemo(() => {
     const bodyShape = smoothShape(spec.outline, (p) => toScene(p, L));
-    const body = slab(bodyShape, spec.thickness * k, spec.edgeRadius * k);
+    const body = smoothSlab(slab(bodyShape, spec.thickness * k, spec.edgeRadius * k), 0, -spec.thickness * k);
     const guard = slab(smoothShape(spec.pickguard, (p) => toScene(p, L), 200), 0.09 * k);
     const headShape = smoothShape(spec.headstock, (p) => headToScene(p, L), 160);
     const head = slab(headShape, 0.55 * k, 0.06 * k);
     const map = fin.center ? sunburstTexture(bodyShape, toScene({ u: 1.2, v: 0 }, L).x, fin) : null;
-    return { body, guard, head, map };
+    const jackPlate = spec.jackPlate ? slab(smoothShape(spec.jackPlate, (p) => toScene(p, L), 80), 0.03 * k) : null;
+    return { body, guard, head, map, jackPlate };
   }, [spec, L, k, fin]);
 
   useEffect(
@@ -147,6 +175,7 @@ export function SStyleGuitar({ spec, scaleLength: L, stringCount, finish, pickgu
       parts.guard.dispose();
       parts.head.dispose();
       parts.map?.dispose();
+      parts.jackPlate?.dispose();
     },
     [parts],
   );
@@ -218,7 +247,7 @@ export function SStyleGuitar({ spec, scaleLength: L, stringCount, finish, pickgu
         const c = toScene(kp, L);
         return (
           <mesh key={`k${i}`} position={[c.x, guardTop + 0.3 * k, c.z]}>
-            <cylinderGeometry args={[0.4 * k, 0.45 * k, 0.6 * k, 28]} />
+            <cylinderGeometry args={[0.4 * k, 0.47 * k, 0.6 * k, 28]} />
             <meshStandardMaterial color={hardware} roughness={0.4} />
           </mesh>
         );
@@ -232,21 +261,51 @@ export function SStyleGuitar({ spec, scaleLength: L, stringCount, finish, pickgu
           </mesh>
         );
       })()}
+      {/* jack: an angled chrome plate (when the style has one) with the socket at its centre */}
+      {parts.jackPlate && (
+        <mesh geometry={parts.jackPlate} position={[0, BODY_TOP + 0.03 * k, 0]}>
+          <meshStandardMaterial color="#c9ccd1" metalness={0.95} roughness={0.2} />
+        </mesh>
+      )}
       {(() => {
         const c = toScene(spec.jack, L);
         return (
-          <group position={[c.x, BODY_TOP, c.z]}>
-            <mesh position={[0, 0.01 * k, 0]}>
-              <cylinderGeometry args={[0.42 * k, 0.42 * k, 0.04 * k, 32]} />
-              <meshStandardMaterial color="#c9ccd1" metalness={0.95} roughness={0.2} />
+          <group position={[c.x, BODY_TOP + 0.03 * k, c.z]}>
+            <mesh position={[0, 0.02 * k, 0]}>
+              <cylinderGeometry args={[0.26 * k, 0.26 * k, 0.04 * k, 24]} />
+              <meshStandardMaterial color="#a9adb3" metalness={0.95} roughness={0.25} />
             </mesh>
-            <mesh position={[0, 0.03 * k, 0]}>
-              <cylinderGeometry args={[0.16 * k, 0.16 * k, 0.02 * k, 20]} />
+            <mesh position={[0, 0.045 * k, 0]}>
+              <cylinderGeometry args={[0.15 * k, 0.15 * k, 0.02 * k, 20]} />
               <meshStandardMaterial color="#050506" />
             </mesh>
           </group>
         );
       })()}
+      {/* screws: on the pickguard, else on the body or the bridge plate */}
+      {(spec.screws ?? []).map((sp, i) => {
+        const c = toScene(sp, L);
+        const onGuard = insidePolygon(sp, spec.pickguard);
+        const onBridge = sp.u >= bridge.front && sp.u <= bridge.back && Math.abs(sp.v) <= bridge.halfWidth;
+        const y = onBridge ? BODY_TOP + 0.06 * k : onGuard ? guardTop : BODY_TOP + (insidePolygon(sp, spec.jackPlate ?? []) ? 0.03 * k : 0);
+        return (
+          <mesh key={`sc${i}`} position={[c.x, y + 0.012 * k, c.z]}>
+            <sphereGeometry args={[0.1 * k, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <meshStandardMaterial color="#d3d6db" metalness={0.95} roughness={0.25} />
+          </mesh>
+        );
+      })}
+      {/* strap buttons on the horn tip and the tail (on the body's edge) */}
+      {(spec.strapButtons ?? []).map((sp, i) => {
+        const c = toScene(sp, L);
+        const out = i === 0 ? -1 : 1; // horn button points toward the neck, tail button away
+        return (
+          <mesh key={`sb${i}`} position={[c.x + out * 0.2 * k, BODY_TOP - (spec.thickness * k) / 2, c.z]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.2 * k, 0.14 * k, 0.45 * k, 16]} />
+            <meshStandardMaterial color="#d3d6db" metalness={0.95} roughness={0.2} />
+          </mesh>
+        );
+      })}
       {/* headstock, tuners and the strings running from the nut to the posts */}
       <mesh geometry={parts.head} position={[0, -0.035, 0]}>
         <meshPhysicalMaterial color="#d6a668" roughness={0.45} clearcoat={0.8} clearcoatRoughness={0.15} />

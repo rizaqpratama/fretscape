@@ -10,6 +10,8 @@
  * cutaway with three single coils). No trademarked names, logos or headstock silhouettes.
  */
 
+import { PLAN_BODY, PLAN_JACK_PLATE, PLAN_KNOBS, PLAN_PICKGUARD, PLAN_PICKUPS, PLAN_SCREWS, PLAN_SELECTOR, PLAN_STRAP_BUTTONS } from "./s-style-plan";
+
 export type GuitarStyle = "classic" | "s-style";
 export type BodyFinish = "sunburst" | "black" | "cream" | "red" | "seafoam" | "midnight";
 export type PickguardColor = "white" | "black" | "mint";
@@ -34,9 +36,14 @@ export interface BodySpec {
   pickguard: Pt[];
   pickups: PickupSpec[];
   knobs: Pt[];
-  /** Pickup selector. */
+  /** Pickup selector slot (angle: scene rotation about y, degrees). */
   selector: Pt & { angle: number };
   jack: Pt;
+  /** Jack plate outline (e.g. an angled oval), when it is not a plain round socket. */
+  jackPlate?: Pt[];
+  /** Pickguard / hardware screws. */
+  screws?: Pt[];
+  strapButtons?: Pt[];
   /** Bridge plate: front/back edges along u and half-width across. */
   bridge: { front: number; back: number; halfWidth: number };
   /** Body thickness and edge radius (inches). */
@@ -71,95 +78,29 @@ export function fretFromBridge(n: number): number {
   return 25.5 * Math.pow(2, -n / 12);
 }
 
+const pt = ([u, v]: readonly [number, number]): Pt => ({ u, v });
+
 /**
- * S-style: offset double cutaway, longer bass horn, contoured edges, a large pickguard with three
- * single-coil pickups (the bridge one slanted), a tremolo-type bridge plate, three knobs and a
- * selector on the treble side, the jack on the face, and an in-line headstock (generic shape).
+ * S-style: offset double cutaway with the long, slender bass horn reaching the 12th fret, deep
+ * cutaways (the body meets the neck around fret 16 on the bass side, 19 on the treble side), a
+ * broad round lower bout, a large pickguard, three single coils (the bridge one slanted),
+ * a tremolo bridge, three knobs and a diagonal selector on the treble side, and an angled jack plate.
+ * Body and hardware positions are measured from a 1:1 plan (see s-style-plan.ts); the
+ * headstock is a generic in-line shape of our own.
  */
 export const S_STYLE: BodySpec = {
-  outline: [
-    // neck pocket, bass side → bass horn → lower bout → tail
-    { u: -6.6, v: 1.15 },
-    { u: -7.3, v: 1.3 },
-    { u: -8.2, v: 1.55 },
-    { u: -9.2, v: 2.0 },
-    { u: -10.0, v: 2.6 },
-    { u: -10.4, v: 3.3 },
-    { u: -10.2, v: 4.0 },
-    { u: -9.3, v: 4.6 },
-    { u: -7.8, v: 5.0 },
-    { u: -6.0, v: 5.2 },
-    { u: -4.6, v: 5.0 },
-    { u: -3.4, v: 4.75 },
-    { u: -1.8, v: 5.3 },
-    { u: 0.3, v: 6.1 },
-    { u: 2.4, v: 6.35 },
-    { u: 4.3, v: 5.7 },
-    { u: 5.5, v: 4.2 },
-    { u: 5.9, v: 2.2 },
-    { u: 5.95, v: 0 },
-    // treble side, back toward the neck
-    { u: 5.9, v: -2.2 },
-    { u: 5.5, v: -4.2 },
-    { u: 4.3, v: -5.65 },
-    { u: 2.4, v: -6.25 },
-    { u: 0.3, v: -5.95 },
-    { u: -1.8, v: -5.1 },
-    { u: -3.2, v: -4.55 },
-    { u: -4.5, v: -4.75 },
-    { u: -5.8, v: -4.85 },
-    { u: -7.2, v: -4.5 },
-    { u: -8.4, v: -3.7 },
-    { u: -9.05, v: -2.95 },
-    { u: -8.9, v: -2.3 },
-    { u: -8.2, v: -1.8 },
-    { u: -7.6, v: -1.5 },
-    { u: -7.0, v: -1.25 },
-    { u: -6.6, v: -1.15 },
-  ],
-  pickguard: [
-    { u: -6.55, v: 1.3 },
-    { u: -7.6, v: 1.75 },
-    { u: -8.3, v: 2.5 },
-    { u: -8.0, v: 3.3 },
-    { u: -6.8, v: 3.85 },
-    { u: -4.8, v: 3.95 },
-    { u: -3.0, v: 3.7 },
-    { u: -1.3, v: 3.55 },
-    { u: -0.75, v: 2.3 },
-    { u: -0.8, v: 1.6 },
-    { u: -0.8, v: -1.6 },
-    { u: -0.5, v: -1.85 },
-    { u: 1.4, v: -1.85 },
-    { u: 3.0, v: -2.0 },
-    { u: 4.5, v: -2.6 },
-    { u: 4.8, v: -3.6 },
-    { u: 4.1, v: -4.55 },
-    { u: 2.4, v: -5.1 },
-    { u: 0.2, v: -4.95 },
-    { u: -2.0, v: -4.3 },
-    { u: -3.4, v: -3.95 },
-    { u: -5.0, v: -3.9 },
-    { u: -6.6, v: -3.6 },
-    { u: -7.6, v: -2.6 },
-    { u: -7.4, v: -1.6 },
-    { u: -6.55, v: -1.3 },
-  ],
-  pickups: [
-    { u: -5.95, v: 0, angle: 0, length: 3.3, width: 0.72 },
-    { u: -3.85, v: 0, angle: 0, length: 3.3, width: 0.72 },
-    { u: -1.6, v: 0, angle: 9, length: 3.3, width: 0.72 },
-  ],
-  knobs: [
-    { u: 0.4, v: -2.75 },
-    { u: 2.0, v: -3.3 },
-    { u: 3.5, v: -3.75 },
-  ],
-  selector: { u: -0.95, v: -3.5, angle: 35 },
-  jack: { u: 3.0, v: -5.45 },
-  bridge: { front: -0.55, back: 1.25, halfWidth: 1.45 },
+  outline: PLAN_BODY.map(pt),
+  pickguard: PLAN_PICKGUARD.map(pt),
+  pickups: PLAN_PICKUPS.map((p) => ({ ...p })),
+  knobs: PLAN_KNOBS.map(pt),
+  selector: { ...PLAN_SELECTOR },
+  jack: centroid(PLAN_JACK_PLATE.map(pt)),
+  jackPlate: PLAN_JACK_PLATE.map(pt),
+  screws: PLAN_SCREWS.map(pt),
+  strapButtons: PLAN_STRAP_BUTTONS.map(pt),
+  bridge: { front: -0.42, back: 1.15, halfWidth: 1.42 },
   thickness: 1.75,
-  edgeRadius: 0.35,
+  edgeRadius: 0.4,
   frets: 22,
   headstock: [
     { u: 0, v: 0.72 },
@@ -175,6 +116,11 @@ export const S_STYLE: BodySpec = {
   ],
   tuners: [0, 1, 2, 3, 4, 5].map((i) => ({ u: -1.45 - i * 1.0, v: 0.75 })),
 };
+
+function centroid(poly: readonly Pt[]): Pt {
+  const n = poly.length;
+  return { u: poly.reduce((a, p) => a + p.u, 0) / n, v: poly.reduce((a, p) => a + p.v, 0) / n };
+}
 
 export function bodySpec(style: GuitarStyle): BodySpec | null {
   return style === "s-style" ? S_STYLE : null;

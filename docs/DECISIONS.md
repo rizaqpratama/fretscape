@@ -387,3 +387,16 @@ and washes the finish out. Notes above fret 22 still render (floating past the b
 honest but rare. "Simple" keeps the original body. T-style, single-cut and acoustic are listed
 as planned (disabled).
 
+### D41 addendum — S-style measured from a 1:1 plan
+The first S-style outline was drawn from memory and did not read as a Strat (body meeting the
+neck at fret 23, stubby horns, an hourglass waist). It is now **measured from a 1:1 vector plan
+supplied by the user** (`stratocaster_plan.cdr`): the paths were sampled with svgpathtools,
+aligned on the strings (nut → 25.5" saddle line, centreline from the outer strings) and stored
+in `engine/fretboard/s-style-plan.ts` (generated data). Landmarks, unit-tested: body
+18.1 × 12.74 in; bass horn to the 12th fret; body meets the neck at ≈ fret 16 (bass) / 19.5
+(treble); pickups at 6.19 / 3.83 / 1.60 in from the saddles (bridge one slanted 8.4°); 2.75 ×
+0.71 in covers as drawn; knobs, 45° selector slot, angled jack plate, screws, strap buttons.
+The plan's headstock is deliberately not used (registered trademark); ours stays generic.
+Rendering: the bevelled body is welded and smooth-shaded (flat top/bottom kept exactly flat), with
+top-projected UVs so the sunburst wraps over the edge. Not yet modelled: the arm and belly contours.
+

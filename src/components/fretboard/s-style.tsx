@@ -22,6 +22,27 @@ import { stringOffset } from "@/engine/fretboard/geometry";
 
 /** Height of the body's top face (the fingerboard's top is y = 0). */
 export const BODY_TOP = -0.075;
+/** Headstock face height and thickness (inches): flat, set just below the fingerboard. */
+const HEAD_TOP = -0.035;
+const HEAD_THICKNESS = 0.55;
+const CHROME = "#cfd2d7";
+
+/** Our own logo decal for the headstock face (dark ink, transparent background). */
+function logoTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "rgba(24,16,10,0.92)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = 'italic 700 150px Georgia, "Times New Roman", serif';
+  ctx.fillText("Fretscape", 512, 132);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
 
 /** Smooth closed shape through the control points (Catmull-Rom), in scene x/z. */
 function smoothShape(points: readonly Pt[], map: (p: Pt) => { x: number; z: number }, segments = 240): THREE.Shape {
@@ -163,10 +184,11 @@ export function SStyleGuitar({ spec, scaleLength: L, stringCount, finish, pickgu
     const body = smoothSlab(slab(bodyShape, spec.thickness * k, spec.edgeRadius * k), 0, -spec.thickness * k);
     const guard = slab(smoothShape(spec.pickguard, (p) => toScene(p, L), 200), 0.09 * k);
     const headShape = smoothShape(spec.headstock, (p) => headToScene(p, L), 160);
-    const head = slab(headShape, 0.55 * k, 0.06 * k);
+    const head = smoothSlab(slab(headShape, HEAD_THICKNESS * k, 0.1 * k), 0, -HEAD_THICKNESS * k);
+    const logo = logoTexture();
     const map = fin.center ? sunburstTexture(bodyShape, toScene({ u: 1.2, v: 0 }, L).x, fin) : null;
     const jackPlate = spec.jackPlate ? slab(smoothShape(spec.jackPlate, (p) => toScene(p, L), 80), 0.03 * k) : null;
-    return { body, guard, head, map, jackPlate };
+    return { body, guard, head, map, jackPlate, logo };
   }, [spec, L, k, fin]);
 
   useEffect(
@@ -176,6 +198,7 @@ export function SStyleGuitar({ spec, scaleLength: L, stringCount, finish, pickgu
       parts.head.dispose();
       parts.map?.dispose();
       parts.jackPlate?.dispose();
+      parts.logo.dispose();
     },
     [parts],
   );
@@ -306,27 +329,55 @@ export function SStyleGuitar({ spec, scaleLength: L, stringCount, finish, pickgu
           </mesh>
         );
       })}
-      {/* headstock, tuners and the strings running from the nut to the posts */}
-      <mesh geometry={parts.head} position={[0, -0.035, 0]}>
-        <meshPhysicalMaterial color="#d6a668" roughness={0.45} clearcoat={0.8} clearcoatRoughness={0.15} />
+      {/* headstock: maple face, logo decal, tuners, string tree, strings from the nut to the posts */}
+      <mesh geometry={parts.head} position={[0, HEAD_TOP, 0]}>
+        <meshPhysicalMaterial color="#d8a967" roughness={0.42} clearcoat={0.9} clearcoatRoughness={0.1} />
       </mesh>
+      {(() => {
+        const c = headToScene({ u: -4.1, v: -0.2 }, L);
+        return (
+          <mesh position={[c.x, HEAD_TOP + 0.0015, c.z]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[2.4 * k, 0.6 * k]} />
+            <meshStandardMaterial map={parts.logo} transparent depthWrite={false} roughness={0.5} />
+          </mesh>
+        );
+      })()}
       {tuners.map((t, i) => {
+        const postTop = HEAD_TOP + 0.5 * k;
+        const back = HEAD_TOP - HEAD_THICKNESS * k;
+        const shaftY = back - 0.12 * k;
         const nutZ = stringOffset(t.string, stringCount, 0, L);
         const from = new THREE.Vector3(-0.02, 0.03, nutZ);
-        const to = new THREE.Vector3(t.x, 0.0, t.z);
+        const to = new THREE.Vector3(t.x, postTop - 0.12 * k, t.z);
         const mid = from.clone().add(to).multiplyScalar(0.5);
         const len = from.distanceTo(to);
         const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+        // shaft ends just past the bass edge; the key sits right there (not on a long stalk)
+        const keyZ = headToScene({ u: 0, v: 1.27 + 0.12 }, L).z;
         return (
           <group key={`t${i}`}>
-            <mesh position={[t.x, -0.035 + 0.06 * k, t.z]}>
-              <cylinderGeometry args={[0.13 * k, 0.15 * k, 0.5 * k, 16]} />
-              <meshStandardMaterial color="#c9ccd1" metalness={0.95} roughness={0.2} />
+            {/* bushing + post on the face */}
+            <mesh position={[t.x, HEAD_TOP + 0.03 * k, t.z]}>
+              <cylinderGeometry args={[0.2 * k, 0.2 * k, 0.06 * k, 24]} />
+              <meshStandardMaterial color={CHROME} metalness={0.95} roughness={0.18} />
             </mesh>
-            <mesh position={[t.x, -0.035 - 0.25 * k, t.z + 0.85 * k]}>
-              <boxGeometry args={[0.5 * k, 0.12 * k, 0.55 * k]} />
-              <meshStandardMaterial color="#d8dbe0" metalness={0.9} roughness={0.22} />
+            <mesh position={[t.x, HEAD_TOP + 0.25 * k, t.z]}>
+              <cylinderGeometry args={[0.11 * k, 0.12 * k, 0.5 * k, 16]} />
+              <meshStandardMaterial color={CHROME} metalness={0.95} roughness={0.18} />
             </mesh>
+            {/* gear housing on the back, shaft and oval key out of the bass edge */}
+            <RoundedBox args={[0.5 * k, 0.3 * k, 0.6 * k]} radius={0.07 * k} smoothness={3} position={[t.x, back - 0.12 * k, t.z + 0.2 * k]}>
+              <meshStandardMaterial color={CHROME} metalness={0.95} roughness={0.2} />
+            </RoundedBox>
+            <mesh position={[t.x, shaftY, (t.z + keyZ) / 2 + 0.1 * k]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.05 * k, 0.05 * k, keyZ - t.z, 10]} />
+              <meshStandardMaterial color={CHROME} metalness={0.95} roughness={0.2} />
+            </mesh>
+            <mesh position={[t.x, shaftY, keyZ + 0.3 * k]} scale={[0.1 * k, 0.26 * k, 0.32 * k]}>
+              <sphereGeometry args={[1, 24, 16]} />
+              <meshStandardMaterial color={CHROME} metalness={0.95} roughness={0.16} />
+            </mesh>
+            {/* the string from the nut to its post */}
             <mesh position={mid} quaternion={q}>
               <cylinderGeometry args={[0.0035, 0.0035, len, 6]} />
               <meshStandardMaterial color={t.string < 2 ? "#cfd3d8" : "#c8a96a"} metalness={0.9} roughness={0.3} />
@@ -334,6 +385,29 @@ export function SStyleGuitar({ spec, scaleLength: L, stringCount, finish, pickgu
           </group>
         );
       })}
+      {(() => {
+        // String tree holding down the two highest strings between the nut and their posts.
+        const hi = tuners.filter((t) => t.string <= 1);
+        if (hi.length === 0) return null;
+        const at = headToScene({ u: -2.3, v: 0 }, L).x;
+        const zs = hi.map((t) => {
+          const z0 = stringOffset(t.string, stringCount, 0, L);
+          return z0 + ((t.z - z0) * (at - -0.02)) / (t.x - -0.02);
+        });
+        const z = zs.reduce((a, b) => a + b, 0) / zs.length;
+        const w = Math.max(0.12 * k, Math.abs(zs[0]! - zs[zs.length - 1]!) + 0.12 * k);
+        return (
+          <group position={[at, HEAD_TOP, z]}>
+            <mesh position={[0, 0.12 * k, 0]}>
+              <cylinderGeometry args={[0.07 * k, 0.07 * k, 0.24 * k, 12]} />
+              <meshStandardMaterial color={CHROME} metalness={0.95} roughness={0.2} />
+            </mesh>
+            <RoundedBox args={[0.22 * k, 0.06 * k, w]} radius={0.025 * k} smoothness={2} position={[0, 0.27 * k, 0]}>
+              <meshStandardMaterial color={CHROME} metalness={0.95} roughness={0.2} />
+            </RoundedBox>
+          </group>
+        );
+      })()}
     </group>
   );
 }

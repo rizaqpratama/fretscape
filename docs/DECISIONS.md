@@ -399,4 +399,11 @@ in `engine/fretboard/s-style-plan.ts` (generated data). Landmarks, unit-tested: 
 The plan's headstock is deliberately not used (registered trademark); ours stays generic.
 Rendering: the bevelled body is welded and smooth-shaded (flat top/bottom kept exactly flat), with
 top-projected UVs so the sunburst wraps over the edge. Not yet modelled: the arm and belly contours.
+Headstock (redesigned after feedback that the first one was ugly): our own "swept" in-line shape,
+with a long straight bass edge carrying the tuners and a treble edge tapering in one line to a
+tip angled toward the bass side. It was chosen from three original sketches and deliberately
+avoids the trademarked rounded-tip silhouette. Hardware: chrome bushings and posts, gear
+housings on the back, oval keys just past the bass edge, a string tree for the two highest
+strings, strings from the nut to each post (low string on the nearest post), and a "Fretscape"
+logo decal (our own mark).
 

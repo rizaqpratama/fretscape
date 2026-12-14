@@ -1,0 +1,227 @@
+{
+  "id": "nylon",
+  "license": "CC0-1.0",
+  "source": "facebookincubator/Meta-open-sound/systems/instruments/meta-nylon-guitar",
+  "samples": [
+    {
+      "midi": 40,
+      "file": "40.ogg",
+      "source": "INSGuitarNylon_StringLowE_Vel02Pick_E2_01.ogg"
+    },
+    {
+      "midi": 41,
+      "file": "41.ogg",
+      "source": "INSGuitarNylon_StringLowE_Vel02Pick_F2_01.ogg"
+    },
+    {
+      "midi": 42,
+      "file": "42.ogg",
+      "source": "INSGuitarNylon_StringLowE_Vel02Pick_Fs2_01.ogg"
+    },
+    {
+      "midi": 43,
+      "file": "43.ogg",
+      "source": "INSGuitarNylon_StringLowE_Vel02Pick_G2_01.ogg"
+    },
+    {
+      "midi": 44,
+      "file": "44.ogg",
+      "source": "INSGuitarNylon_StringLowE_Vel02Pick_Gs2_01.ogg"
+    },
+    {
+      "midi": 45,
+      "file": "45.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_A2_01.ogg"
+    },
+    {
+      "midi": 46,
+      "file": "46.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_As2_01.ogg"
+    },
+    {
+      "midi": 47,
+      "file": "47.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_B2_01.ogg"
+    },
+    {
+      "midi": 48,
+      "file": "48.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_C3_01.ogg"
+    },
+    {
+      "midi": 49,
+      "file": "49.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_Cs3_01.ogg"
+    },
+    {
+      "midi": 50,
+      "file": "50.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_D3_01.ogg"
+    },
+    {
+      "midi": 51,
+      "file": "51.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_Ds3_01.ogg"
+    },
+    {
+      "midi": 52,
+      "file": "52.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_E3_01.ogg"
+    },
+    {
+      "midi": 53,
+      "file": "53.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_F3_01.ogg"
+    },
+    {
+      "midi": 54,
+      "file": "54.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_Fs3_01.ogg"
+    },
+    {
+      "midi": 55,
+      "file": "55.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_G3_01.ogg"
+    },
+    {
+      "midi": 56,
+      "file": "56.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_Gs3_01.ogg"
+    },
+    {
+      "midi": 57,
+      "file": "57.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_A3_01.ogg"
+    },
+    {
+      "midi": 58,
+      "file": "58.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_As3_01.ogg"
+    },
+    {
+      "midi": 59,
+      "file": "59.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_B3_01.ogg"
+    },
+    {
+      "midi": 60,
+      "file": "60.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_C4_01.ogg"
+    },
+    {
+      "midi": 61,
+      "file": "61.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_Cs4_01.ogg"
+    },
+    {
+      "midi": 62,
+      "file": "62.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_D4_01.ogg"
+    },
+    {
+      "midi": 63,
+      "file": "63.ogg",
+      "source": "INSGuitarNylon_StringA_Vel02Pick_Ds4_01.ogg"
+    },
+    {
+      "midi": 64,
+      "file": "64.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_E4_01.ogg"
+    },
+    {
+      "midi": 65,
+      "file": "65.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_F4_01.ogg"
+    },
+    {
+      "midi": 66,
+      "file": "66.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_Fs4_01.ogg"
+    },
+    {
+      "midi": 67,
+      "file": "67.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_G4_01.ogg"
+    },
+    {
+      "midi": 68,
+      "file": "68.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_Gs4_01.ogg"
+    },
+    {
+      "midi": 69,
+      "file": "69.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_A4_01.ogg"
+    },
+    {
+      "midi": 70,
+      "file": "70.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_As4_01.ogg"
+    },
+    {
+      "midi": 71,
+      "file": "71.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_B4_01.ogg"
+    },
+    {
+      "midi": 72,
+      "file": "72.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_C5_01.ogg"
+    },
+    {
+      "midi": 73,
+      "file": "73.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_Cs5_01.ogg"
+    },
+    {
+      "midi": 74,
+      "file": "74.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_D5_01.ogg"
+    },
+    {
+      "midi": 75,
+      "file": "75.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_Ds5_01.ogg"
+    },
+    {
+      "midi": 76,
+      "file": "76.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_E5_01.ogg"
+    },
+    {
+      "midi": 77,
+      "file": "77.ogg",
+      "source": "INSGuitarNylon_StringB_Vel02Pick_F5_01.ogg"
+    },
+    {
+      "midi": 78,
+      "file": "78.ogg",
+      "source": "INSGuitarNylon_StringHighE_Vel02Pick_Fs5_01.ogg"
+    },
+    {
+      "midi": 79,
+      "file": "79.ogg",
+      "source": "INSGuitarNylon_StringHighE_Vel02Pick_G5_01.ogg"
+    },
+    {
+      "midi": 80,
+      "file": "80.ogg",
+      "source": "INSGuitarNylon_StringHighE_Vel02Pick_Gs5_01.ogg"
+    },
+    {
+      "midi": 81,
+      "file": "81.ogg",
+      "source": "INSGuitarNylon_StringHighE_Vel02Pick_A5_01.ogg"
+    },
+    {
+      "midi": 82,
+      "file": "82.ogg",
+      "source": "INSGuitarNylon_StringHighE_Vel02Pick_As5_01.ogg"
+    },
+    {
+      "midi": 83,
+      "file": "83.ogg",
+      "source": "INSGuitarNylon_StringHighE_Vel02Pick_B5_01.ogg"
+    }
+  ]
+}

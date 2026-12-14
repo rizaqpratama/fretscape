@@ -1,0 +1,102 @@
+{
+    "license":  "CC0-1.0",
+    "source":  "freepats/electric-guitar-FSBS-clean (bridge, full FLAC)",
+    "samples":  [
+                    {
+                        "midi":  36,
+                        "source":  "C2_s1_01.flac",
+                        "file":  "36.flac"
+                    },
+                    {
+                        "midi":  40,
+                        "source":  "E2_s1_01.flac",
+                        "file":  "40.flac"
+                    },
+                    {
+                        "midi":  41,
+                        "source":  "F2_s1_01.flac",
+                        "file":  "41.flac"
+                    },
+                    {
+                        "midi":  45,
+                        "source":  "A2_s2_01.flac",
+                        "file":  "45.flac"
+                    },
+                    {
+                        "midi":  48,
+                        "source":  "C3_s2_01.flac",
+                        "file":  "48.flac"
+                    },
+                    {
+                        "midi":  50,
+                        "source":  "D3_s3_01.flac",
+                        "file":  "50.flac"
+                    },
+                    {
+                        "midi":  52,
+                        "source":  "E3_s3_01.flac",
+                        "file":  "52.flac"
+                    },
+                    {
+                        "midi":  55,
+                        "source":  "G3_s4_01.flac",
+                        "file":  "55.flac"
+                    },
+                    {
+                        "midi":  59,
+                        "source":  "B3_s5_01.flac",
+                        "file":  "59.flac"
+                    },
+                    {
+                        "midi":  61,
+                        "source":  "C#4_s5_01.flac",
+                        "file":  "61.flac"
+                    },
+                    {
+                        "midi":  64,
+                        "source":  "E4_s6_01.flac",
+                        "file":  "64.flac"
+                    },
+                    {
+                        "midi":  67,
+                        "source":  "G4_s6_01.flac",
+                        "file":  "67.flac"
+                    },
+                    {
+                        "midi":  71,
+                        "source":  "B4_s6_01.flac",
+                        "file":  "71.flac"
+                    },
+                    {
+                        "midi":  72,
+                        "source":  "C5_s6_01.flac",
+                        "file":  "72.flac"
+                    },
+                    {
+                        "midi":  74,
+                        "source":  "D5_s6_01.flac",
+                        "file":  "74.flac"
+                    },
+                    {
+                        "midi":  77,
+                        "source":  "F5_s6_01.flac",
+                        "file":  "77.flac"
+                    },
+                    {
+                        "midi":  80,
+                        "source":  "G#5_s6_01.flac",
+                        "file":  "80.flac"
+                    },
+                    {
+                        "midi":  82,
+                        "source":  "A#5_s6_01.flac",
+                        "file":  "82.flac"
+                    },
+                    {
+                        "midi":  85,
+                        "source":  "C#6_s6_01.flac",
+                        "file":  "85.flac"
+                    }
+                ],
+    "id":  "electric"
+}

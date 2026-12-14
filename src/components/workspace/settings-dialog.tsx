@@ -10,6 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tip } from "@/components/ui/tooltip";
+import { SOUND_BANKS, type SoundBank } from "@/engine/audio/audio-engine";
 import {
   FINGERBOARDS,
   FINISHES,
@@ -74,6 +75,20 @@ export function SettingsDialog() {
                 </Tip>
               </ToggleGroupItem>
             </ToggleGroup>
+          </Row>
+          <Row label="Sound" hint="Playback instrument (CC0 samples or synth)">
+            <Select value={view.soundBank} onValueChange={(v) => setView({ soundBank: v as SoundBank })}>
+              <SelectTrigger className="h-8 w-52 text-xs" aria-label="Sound bank">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(SOUND_BANKS).map(([id, b]) => (
+                  <SelectItem key={id} value={id}>
+                    {b.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Row>
           <Row label="Guitar" hint="Body style of the 3D guitar">
             <Select

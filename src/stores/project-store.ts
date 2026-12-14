@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { SoundBank } from "@/engine/audio/audio-engine";
 import type { BodyFinish, FingerboardWood, GuitarStyle, PickguardColor } from "@/engine/fretboard/body-styles";
 import { createDemoSong } from "@/engine/music/demo-songs";
 import type { Song } from "@/engine/music/schema";
@@ -51,6 +52,7 @@ export interface ViewSettings {
   pickguard: PickguardColor;
   fingerboard: FingerboardWood;
   neckFrets: 22 | 24;
+  soundBank: SoundBank;
 }
 
 export const DEFAULT_VIEW: ViewSettings = {
@@ -66,6 +68,7 @@ export const DEFAULT_VIEW: ViewSettings = {
   pickguard: "white",
   fingerboard: "rosewood",
   neckFrets: 22,
+  soundBank: "steel",
 };
 
 export interface Notice {
@@ -204,6 +207,7 @@ export const useProjectStore = create<ProjectStore>()(
           // The controller is created with the demo song; sync it with whatever is in the store.
           if (c.currentTimeline.song !== get().song) c.load(get().song);
           applySettingsToController(get().settings);
+          void c.engine.setSoundBank?.(get().view.soundBank);
           return c.onStatusChange((status) => set({ status }));
         },
 
@@ -497,6 +501,7 @@ export const useProjectStore = create<ProjectStore>()(
         },
         setView(patch) {
           set((s) => ({ view: { ...s.view, ...patch } }));
+          if (patch.soundBank) void getController().engine.setSoundBank?.(patch.soundBank);
         },
       };
     },

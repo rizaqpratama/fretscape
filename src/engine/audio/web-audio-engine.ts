@@ -1,7 +1,12 @@
 import { midiToFrequency } from "../music/pitch";
 import type { ScheduledNote } from "../playback/transport";
-import type { AudioEngine } from "./audio-engine";
+import type { AudioEngine, SoundBank } from "./audio-engine";
 import { renderPluck } from "./karplus-strong";
+
+interface SampleEntry {
+  midi: number;
+  buffer: AudioBuffer;
+}
 
 interface Voice {
   src: AudioBufferSourceNode;
@@ -44,6 +49,9 @@ export class WebAudioGuitarEngine implements AudioEngine {
   private readonly trackBuses = new Map<string, GainNode>();
   private readonly trackGains = new Map<string, number>();
   private readonly buffers = new Map<number, AudioBuffer>();
+  private readonly sampleBanks = new Map<SoundBank, SampleEntry[]>();
+  private readonly loadingBanks = new Map<SoundBank, Promise<void>>();
+  private soundBank: SoundBank = "synth";
   private readonly pending = new Set<number>();
   private voices: Voice[] = [];
   private masterVolume = 0.8;
@@ -66,6 +74,7 @@ export class WebAudioGuitarEngine implements AudioEngine {
         this.buildGraph(this.ctx);
         for (const midi of this.pending) this.render(midi);
         this.pending.clear();
+        if (this.soundBank !== "synth") void this.loadBank(this.soundBank);
       } catch (e) {
         this.failed = true;
         console.warn("[fretscape] audio unavailable, continuing silently:", e);
@@ -98,23 +107,90 @@ export class WebAudioGuitarEngine implements AudioEngine {
     }
   }
 
+  async setSoundBank(bank: SoundBank): Promise<void> {
+    this.soundBank = bank;
+    if (bank !== "synth" && this.ctx) await this.loadBank(bank);
+  }
+
+  private async loadBank(bank: SoundBank): Promise<void> {
+    if (bank === "synth" || this.sampleBanks.has(bank)) return;
+    const inflight = this.loadingBanks.get(bank);
+    if (inflight) return inflight;
+    const ctx = this.ctx;
+    if (!ctx || typeof fetch !== "function") return;
+    const task = (async () => {
+      try {
+        const res = await fetch(`/samples/${bank}/manifest.json`);
+        if (!res.ok) return;
+        const data = (await res.json()) as { samples: { midi: number; file: string }[] };
+        const loaded: SampleEntry[] = [];
+        await Promise.all(
+          data.samples.map(async (s) => {
+            const r = await fetch(`/samples/${bank}/${s.file}`);
+            if (!r.ok) return;
+            const arr = await r.arrayBuffer();
+            const buffer = await ctx.decodeAudioData(arr);
+            loaded.push({ midi: s.midi, buffer });
+          }),
+        );
+        if (loaded.length > 0) {
+          loaded.sort((a, b) => a.midi - b.midi);
+          this.sampleBanks.set(bank, loaded);
+        }
+      } catch (e) {
+        console.warn(`[fretscape] failed to load sample bank "${bank}", falling back to synth:`, e);
+      } finally {
+        this.loadingBanks.delete(bank);
+      }
+    })();
+    this.loadingBanks.set(bank, task);
+    return task;
+  }
+
+  private pickBuffer(pitch: number): { buffer: AudioBuffer; baseRate: number; sampled: boolean } {
+    if (this.soundBank !== "synth") {
+      const bank = this.sampleBanks.get(this.soundBank);
+      if (bank && bank.length > 0) {
+        let best = bank[0]!;
+        let bestDist = Math.abs(best.midi - pitch);
+        for (let i = 1; i < bank.length; i++) {
+          const d = Math.abs(bank[i]!.midi - pitch);
+          if (d < bestDist) {
+            best = bank[i]!;
+            bestDist = d;
+          }
+        }
+        return { buffer: best.buffer, baseRate: Math.pow(2, (pitch - best.midi) / 12), sampled: true };
+      }
+    }
+    return { buffer: this.buffers.get(pitch) ?? this.render(pitch), baseRate: 1, sampled: false };
+  }
+
   scheduleNote({ note, startAt, releaseAt, glide, bend, vibrato }: ScheduledNote): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const pitch = note.audio.soundingMidi ?? note.midi;
-    const buffer = this.buffers.get(pitch) ?? this.render(pitch);
+    const { buffer, baseRate, sampled } = this.pickBuffer(pitch);
     const bus = this.busFor(note.trackId);
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     const gain = ctx.createGain();
-    src.connect(gain).connect(bus);
+    if (note.audio.softAttack && sampled) {
+      // Legato (hammer-on / pull-off): warmer tone without the bright pick transient.
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 2400;
+      src.connect(lp).connect(gain).connect(bus);
+    } else {
+      src.connect(gain).connect(bus);
+    }
 
     const t0 = Math.max(startAt, ctx.currentTime);
-    const level = 0.32 * note.velocity * (note.audio.softAttack ? 0.6 : 1);
+    const level = (sampled ? 0.55 : 0.32) * note.velocity * (note.audio.softAttack ? (sampled ? 0.78 : 0.6) : 1);
     if (note.audio.softAttack) {
-      // No pick attack: ramp in over a few ms to remove the pluck transient.
+      // No pick attack: ramp in smoothly (and on samples, start past the recorded pick transient).
       gain.gain.setValueAtTime(0, t0);
-      gain.gain.linearRampToValueAtTime(level, t0 + 0.012);
+      gain.gain.linearRampToValueAtTime(level, t0 + (sampled ? 0.025 : 0.012));
     } else {
       gain.gain.setValueAtTime(level, t0);
     }
@@ -124,10 +200,11 @@ export class WebAudioGuitarEngine implements AudioEngine {
 
     // Pitch automation, in time order and never overlapping: bend → vibrato → slide glide.
     const rate = src.playbackRate;
-    let base = 1;
+    let base = baseRate;
+    rate.setValueAtTime(baseRate, t0);
     if (bend && bend.peakAt > bend.startAt) {
-      base = Math.pow(2, bend.semitones / 12);
-      rate.setValueAtTime(1, Math.max(bend.startAt, t0));
+      base = baseRate * Math.pow(2, bend.semitones / 12);
+      rate.setValueAtTime(baseRate, Math.max(bend.startAt, t0));
       rate.linearRampToValueAtTime(base, Math.max(bend.peakAt, t0 + 0.01));
     }
     if (vibrato && vibrato.endAt - vibrato.startAt > 0.05) {
@@ -151,7 +228,9 @@ export class WebAudioGuitarEngine implements AudioEngine {
       rate.setValueAtTime(base, from);
       rate.exponentialRampToValueAtTime(ratio, Math.max(glide.endAt, from + 0.01));
     }
-    src.start(t0);
+    // On sampled hammer-ons/pull-offs, skip the first ~65 ms pick transient so it sounds legato.
+    const offset = note.audio.softAttack && sampled && buffer.duration > 0.25 ? 0.065 : 0;
+    src.start(t0, offset);
     src.stop(release + 0.3);
     const voice: Voice = { src, gain, startAt: t0 };
     this.voices.push(voice);

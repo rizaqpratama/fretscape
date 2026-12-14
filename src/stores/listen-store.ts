@@ -5,7 +5,8 @@ import { persist } from "zustand/middleware";
 import {
   estimateLatency,
   expectedFromTimeline,
-  MonophonicFeedback,
+  PolyphonicFeedback,
+  type FeedbackEngine,
   type FeedbackSummary,
   type Verdict,
 } from "@/engine/feedback/feedback";
@@ -58,7 +59,7 @@ interface ListenState {
 
 // Runtime objects (not state).
 let handle: InputHandle | null = null;
-let session: MonophonicFeedback | null = null;
+let session: FeedbackEngine | null = null;
 let take: { speed: number; trackId: string; startClock: number; lastJudge: number; idMap: Map<string, string> } | null = null;
 let calibrationHits: number[] | null = null;
 let unsubscribeStatus: (() => void) | null = null;
@@ -85,7 +86,7 @@ export const useListenStore = create<ListenState>()(
         const notes = c.currentTimeline.byTrack.get(trackId) ?? [];
         const from = c.songTimeAt(c.engine.now() - latency());
         const expected = expectedFromTimeline(notes).filter((e) => e.time >= from - 0.02);
-        session = new MonophonicFeedback(expected, { speed: c.speed });
+        session = new PolyphonicFeedback(expected, { speed: c.speed });
         take = {
           speed: c.speed,
           trackId,
@@ -119,7 +120,7 @@ export const useListenStore = create<ListenState>()(
       };
 
       const onNotes = (notes: DetectedNote[]) => {
-        for (const n of notes) if (n.midi !== null) recentDetections.push(n.time);
+        for (const n of notes) if (n.midi !== null || (n.midis && n.midis.length > 0)) recentDetections.push(n.time);
         recentDetections.splice(0, Math.max(0, recentDetections.length - 32));
         if (calibrationHits) for (const n of notes) calibrationHits.push(n.time);
         if (!session || !take) return;
@@ -127,7 +128,12 @@ export const useListenStore = create<ListenState>()(
         for (const n of notes) {
           const clock = n.time - latency();
           if (clock < take.startClock) continue;
-          session.addPlayed({ time: c.songTimeAt(clock), midi: n.midi, confidence: n.confidence });
+          session.addPlayed({
+            time: c.songTimeAt(clock),
+            midi: n.midi,
+            ...(n.midis ? { midis: n.midis } : {}),
+            confidence: n.confidence,
+          });
         }
       };
 

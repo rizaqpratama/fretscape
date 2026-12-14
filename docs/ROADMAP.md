@@ -42,17 +42,18 @@ Known limits (documented, honest):
 - Notation uses one voice per bar (D31).
 - Technique audio is approximate (synthesized string, no amp/effects).
 
-## Phase 3 — Intelligent Guitar Trainer ✅ (monophonic)
+## Phase 3 — Intelligent Guitar Trainer ✅
 - ✅ Audio input: microphone / interface via AudioWorklet on the playback clock, analysis in a
   worker (D32)
 - ✅ YIN pitch detection, onset detection (attacks and legato), tuner (D33)
 - ✅ Latency calibration (clicks + median delay) (D35)
 - ✅ Timing + accuracy scoring for single notes: correct / early / late / wrong / missed / extra,
   timing tendency and consistency, tab colouring, takes (D34)
+- ✅ Polyphonic (chord) scoring: FFT harmonic-salience detection + pitch-class matching behind
+  `FeedbackEngine` (D42)
 - ✅ Practice history: scores in the practice log ("best score") (D34)
 - ⏳ Validate thresholds with real guitars, microphones and interfaces (D36)
-- ⏳ Polyphonic (chord) scoring; string / picking-direction detection; a learned model behind the
-  `FeedbackEngine` interface
+- ⏳ String / picking-direction detection; a learned model behind the `FeedbackEngine` interface
 
 ## Phase 4 — Content Creation ✅
 - ✅ Video export: offline, frame-by-frame WebCodecs encoding muxed with mediabunny; picture and

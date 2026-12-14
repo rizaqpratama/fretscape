@@ -222,8 +222,8 @@ export function ListenPanel() {
           </div>
         )}
         <p className="mt-auto text-[10px] leading-snug text-muted/80">
-          Single notes only: chords are not scored yet, and strings and picking direction are not judged. Detection is pitch- and
-          onset-based (YIN), so very fast legato or heavy distortion can confuse it.
+          Single notes are judged by exact pitch (YIN); chords are judged by pitch class (FFT harmonic salience). Strings and picking
+          direction are not judged, and very fast legato or heavy distortion can confuse detection.
         </p>
       </div>
     </div>

@@ -1,18 +1,20 @@
+import { detectPolyphonicPitches } from "./polyphonic";
 import { decimate2, frequencyToMidi, yin } from "./yin";
 
 /**
- * Monophonic note tracker: turns a stream of audio blocks (with their audio-clock times) into
- * note events. Picked notes are found from energy rises; hammer-ons / pull-offs / slides from a
- * stable pitch change without a new attack. Pure and incremental: feed blocks, collect events.
- *
- * Deliberately not attempted (see DECISIONS): chords, string identification, picking direction.
+ * Note tracker: turns a stream of audio blocks (with their audio-clock times) into note events.
+ * Picked notes are found from energy rises; hammer-ons / pull-offs / slides from a stable pitch
+ * change without a new attack. Uses YIN for precise monophonic pitch and FFT harmonic-salience
+ * extraction for polyphonic chord onsets. Pure and incremental: feed blocks, collect events.
  */
 
 export interface DetectedNote {
   /** Audio-clock time of the onset (seconds), before latency correction. */
   time: number;
-  /** Fractional MIDI pitch, or null when no stable pitch was found (dead note, noise). */
+  /** Fractional MIDI pitch (YIN), or null when no single stable pitch was found (chord, dead note, noise). */
   midi: number | null;
+  /** Simultaneous MIDI pitches detected on attack windows (for polyphonic chord scoring). */
+  midis?: number[];
   confidence: number;
   /** How the onset was found. */
   kind: "attack" | "legato";
@@ -66,8 +68,14 @@ export class NoteTracker {
   private levels: { time: number; db: number }[] = [];
   private lastOnset = -Infinity;
   /** Note being measured after an onset (pitch frames collected until it is emitted). */
-  private pending: { time: number; kind: DetectedNote["kind"]; levelDb: number; pitches: number[]; confs: number[] } | null =
-    null;
+  private pending: {
+    time: number;
+    kind: DetectedNote["kind"];
+    levelDb: number;
+    pitches: number[];
+    confs: number[];
+    polyMidis: number[] | null;
+  } | null = null;
   /** Pitch of the current note (for legato detection), and frames disagreeing with it. */
   private currentMidi: number | null = null;
   private changeRun: { midi: number; time: number; count: number } | null = null;
@@ -154,12 +162,19 @@ export class NoteTracker {
     this.frames.push({ time: frameTime, midi, confidence: est?.confidence ?? 0, levelDb: db });
 
     if (this.pending) {
+      const elapsed = frameTime - this.pending.time;
       // Skip the noisy first ~25 ms of the attack, then collect pitch frames.
-      if (midi !== null && frameTime - this.pending.time > 0.025) {
+      if (midi !== null && elapsed > 0.025) {
         this.pending.pitches.push(midi);
         this.pending.confs.push(est!.confidence);
       }
-      if (this.pending.pitches.length >= 3 || frameTime - this.pending.time > 0.16) this.emitPending();
+      // Run polyphonic analysis once the strum transient has settled (~50 ms after onset).
+      if (this.pending.polyMidis === null && db > this.gateDb && elapsed > 0.05) {
+        const poly = detectPolyphonicPitches(b, this.sr);
+        if (poly.midis.length > 0) this.pending.polyMidis = poly.midis;
+      }
+      const hasChord = (this.pending.polyMidis?.length ?? 0) >= 2;
+      if (this.pending.pitches.length >= 3 || (hasChord && elapsed > 0.09) || elapsed > 0.16) this.emitPending();
     } else if (midi !== null && this.currentMidi !== null && db > this.gateDb) {
       // Legato: the pitch moved by about a semitone or more without a new attack.
       if (Math.abs(midi - this.currentMidi) >= 0.75) {
@@ -183,7 +198,7 @@ export class NoteTracker {
     if (this.pending) this.emitPending();
     this.lastOnset = time;
     this.changeRun = null;
-    this.pending = { time, kind, levelDb, pitches: [], confs: [] };
+    this.pending = { time, kind, levelDb, pitches: [], confs: [], polyMidis: null };
   }
 
   private emitPending(): void {
@@ -192,7 +207,15 @@ export class NoteTracker {
     const sorted = [...p.pitches].sort((a, b) => a - b);
     const midi = sorted.length ? sorted[sorted.length >> 1]! : null;
     const conf = p.confs.length ? p.confs.reduce((s, c) => s + c, 0) / p.confs.length : 0;
+    const midis = p.polyMidis && p.polyMidis.length > 0 ? p.polyMidis : midi !== null ? [Math.round(midi)] : undefined;
     this.currentMidi = midi;
-    this.events.push({ time: p.time, midi, confidence: conf, kind: p.kind, levelDb: p.levelDb });
+    this.events.push({
+      time: p.time,
+      midi,
+      ...(midis ? { midis } : {}),
+      confidence: conf,
+      kind: p.kind,
+      levelDb: p.levelDb,
+    });
   }
 }

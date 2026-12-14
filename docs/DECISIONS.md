@@ -414,3 +414,20 @@ flat under the tuners and becomes a round "C" neck (0.58" → 0.68" deep) within
 a slight volute behind the nut. The headstock's width at the nut equals the neck's. Its edges
 are found by walking the outline from the tip (the tip curls across the centre line).
 
+## D42 — Polyphonic chord scoring (FFT harmonic salience + pitch-class matching)
+`detectPolyphonicPitches` (`engine/pitch-detection/polyphonic.ts`) adds a pure-TS, zero-dependency
+multi-pitch detector alongside YIN: a Hann-windowed 4096-point radix-2 FFT followed by iterative
+harmonic-salience extraction (simplified Klapuri, up to 6 pitches over E2–C6). Subtraction weights
+decay by harmonic order (`[0.85, 0.55, 0.3, 0.2, 0.15, 0.1]`) so the fundamental is strongly
+removed without wiping out shared upper harmonics (e.g. a root's 3rd harmonic coinciding with a
+fifth's 2nd harmonic). `NoteTracker` runs it once per attack after the pick transient settles
+(~50 ms) inside `analysis.worker.ts` and attaches `midis` to `DetectedNote`, leaving YIN untouched
+for monophonic pitch and tuner accuracy.
+`PolyphonicFeedback` (`engine/feedback/feedback.ts`, implementing `FeedbackEngine` while keeping
+`MonophonicFeedback` intact) groups simultaneous expected chord notes (within 30 ms) and matches
+each strum by **pitch class** against the detected `midis`, while single notes continue to require
+exact MIDI pitch within `±pitchTolerance`. Pitch-class matching is deliberate: guitar chords double
+octaves and share harmonics, so pitch-class scoring catches wrong chords or missing chord tones
+without penalising octave ambiguity. Strings and picking direction remain unjudged (honest scope).
+
+

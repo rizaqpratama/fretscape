@@ -18,8 +18,18 @@ class FretscapeInput extends AudioWorkletProcessor {
     this.startTime = 0;
   }
   process(inputs) {
-    const ch = inputs[0] && inputs[0][0];
-    if (ch && this.out) {
+    const chans = inputs[0];
+    if (!chans || !chans.length || !this.out) return true;
+    // Interfaces often put the instrument on one channel of a stereo pair (the other is silent),
+    // so use the louder channel of each block rather than always the first.
+    let ch = chans[0];
+    let bestEnergy = -1;
+    for (const c of chans) {
+      let energy = 0;
+      for (let i = 0; i < c.length; i++) energy += c[i] * c[i];
+      if (energy > bestEnergy) { bestEnergy = energy; ch = c; }
+    }
+    if (ch) {
       for (let i = 0; i < ch.length; i++) {
         if (this.fill === 0) this.startTime = currentTime + i / sampleRate;
         this.buf[this.fill++] = ch[i];

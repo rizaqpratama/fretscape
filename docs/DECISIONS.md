@@ -283,6 +283,12 @@ sample → a MessagePort straight to `workers/analysis.worker.ts` (NoteTracker) 
 throttled tuner stream to the main thread. It runs on the *playback* AudioContext, so detections
 share the transport's clock (still one clock); analysis never runs on the main or audio thread.
 
+### D32 addendum — loudest input channel
+The worklet originally read only the first channel of the device. Audio interfaces such as the
+Maono PS22 Lite can present a stereo input with the instrument on one side, so the app heard
+silence (-95 dBFS) while the OS meter moved. Each 128-sample block now uses the channel with the
+most energy. Single-channel devices are unaffected.
+
 ## D33 — YIN + a monophonic note tracker
 YIN (difference function, cumulative mean normalisation, first dip below 0.15, parabolic
 interpolation) over 70–1400 Hz on a 2× decimated window (2048 samples, 512 hop; ~25× real time).

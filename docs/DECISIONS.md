@@ -327,6 +327,11 @@ mic/playback phases). **Not tested: a real guitar, microphone or audio interface
 (gate −50 dBFS, attack +9 dB, YIN 0.15) are tuned on synthetic audio and may need adjusting on
 real setups; that is the first thing to validate with users.
 
+**First real-hardware check (Dec 2026):** a Maono PS22 Lite (USB interface, instrument on input
+1/2, a real electric guitar) with about 43 ms of latency. Play-along takes on an imported part
+were scored, and the score matched the player's own judgement. This is one setup; other
+interfaces, microphones and guitars are still untested.
+
 ## D37 — Video export renders offline, frame by frame
 Options: (a) record the live studio canvas with `MediaRecorder`; (b) render each frame at an exact
 timestamp and encode with WebCodecs. (a) is simple but inherits every dropped frame, tab switch

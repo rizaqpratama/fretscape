@@ -52,7 +52,8 @@ Known limits (documented, honest):
 - ✅ Polyphonic (chord) scoring: FFT harmonic-salience detection + pitch-class matching behind
   `FeedbackEngine` (D42)
 - ✅ Practice history: scores in the practice log ("best score") (D34)
-- ⏳ Validate thresholds with real guitars, microphones and interfaces (D36)
+- 🚧 Validate thresholds with real guitars, microphones and interfaces (D36): one setup checked
+  (Maono PS22 Lite, ~43 ms latency); more interfaces, microphones and guitars to go
 - ⏳ String / picking-direction detection; a learned model behind the `FeedbackEngine` interface
 
 ## Phase 4 — Content Creation ✅

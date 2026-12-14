@@ -122,6 +122,8 @@ export function FretboardCanvas() {
             style={view.guitar}
             finish={view.finish}
             pickguard={view.pickguard}
+            fingerboard={view.fingerboard}
+            neckFrets={view.neckFrets}
           />
           <LiveLayer
             track={track}

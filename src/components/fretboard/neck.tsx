@@ -8,7 +8,15 @@ import {
   inlayFrets,
   stringOffset,
 } from "@/engine/fretboard/geometry";
-import { bodySpec, inch, type BodyFinish, type GuitarStyle, type PickguardColor } from "@/engine/fretboard/body-styles";
+import {
+  bodySpec,
+  FINGERBOARDS,
+  inch,
+  type BodyFinish,
+  type FingerboardWood,
+  type GuitarStyle,
+  type PickguardColor,
+} from "@/engine/fretboard/body-styles";
 import { labelTexture } from "./labels";
 import { HEAD_THICKNESS, NECK_TOP, neckAndHeadGeometry, SStyleGuitar, StudioEnvironment } from "./s-style";
 
@@ -23,6 +31,8 @@ export interface NeckProps {
   style?: GuitarStyle;
   finish?: BodyFinish;
   pickguard?: PickguardColor;
+  fingerboard?: FingerboardWood;
+  neckFrets?: 22 | 24;
 }
 
 /** Half-width of the fingerboard at distance x from the nut. */
@@ -45,11 +55,22 @@ function taperedSlab(x0: number, x1: number, hw0: number, hw1: number, depth: nu
 }
 
 /** Procedural guitar neck: fingerboard, frets, nut, inlays, headstock, body, bridge, capo. */
-export function Neck({ scaleLength: L, visibleFrets: requestedFrets, stringCount, capo, style = "classic", finish = "sunburst", pickguard = "white" }: NeckProps) {
+export function Neck({
+  scaleLength: L,
+  visibleFrets: requestedFrets,
+  stringCount,
+  capo,
+  style = "classic",
+  finish = "sunburst",
+  pickguard = "white",
+  fingerboard = "rosewood",
+  neckFrets,
+}: NeckProps) {
   const spec = bodySpec(style);
-  // A real body fixes the neck: it always has all its frets, and the board ends just past the last.
-  const visibleFrets = spec ? spec.frets : requestedFrets;
-  const boardEnd = spec ? fretDistance(L, spec.frets) + 0.3 * inch(L) : fretDistance(L, visibleFrets) + 0.22;
+  const boardStyle = FINGERBOARDS[fingerboard] ?? FINGERBOARDS.rosewood;
+  // A real body fixes the neck: it always has all its frets (22 or 24), and the board ends just past the last.
+  const visibleFrets = spec ? (neckFrets ?? spec.frets) : requestedFrets;
+  const boardEnd = spec ? fretDistance(L, visibleFrets) + 0.3 * inch(L) : fretDistance(L, visibleFrets) + 0.22;
 
   const geo = useMemo(() => {
     const hw = (x: number) => boardHalfWidth(x, L);
@@ -63,7 +84,14 @@ export function Neck({ scaleLength: L, visibleFrets: requestedFrets, stringCount
       neckBack.translate(0, -0.06, 0);
     }
     const head = taperedSlab(-1.25, -0.02, hw(0) + 0.1, hw(0), 0.07);
-    const body = new THREE.ShapeGeometry(bodyShape(boardEnd - 0.4, L));
+    const body = new THREE.ExtrudeGeometry(bodyShape(boardEnd - 0.55, L), {
+      depth: 0.22,
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.03,
+      bevelSegments: 3,
+      curveSegments: 24,
+    });
     body.rotateX(Math.PI / 2);
     return { board, neckBack, head, body };
   }, [L, boardEnd, spec]);
@@ -92,9 +120,13 @@ export function Neck({ scaleLength: L, visibleFrets: requestedFrets, stringCount
 
   return (
     <group>
-      {/* fingerboard (rosewood) */}
+      {/* fingerboard (rosewood or maple) */}
       <mesh geometry={geo.board} receiveShadow>
-        <meshStandardMaterial color="#3a2418" roughness={0.85} />
+        {boardStyle.glossy ? (
+          <meshPhysicalMaterial color={boardStyle.color} roughness={0.35} clearcoat={0.85} clearcoatRoughness={0.12} />
+        ) : (
+          <meshStandardMaterial color={boardStyle.color} roughness={0.85} />
+        )}
       </mesh>
       <mesh geometry={geo.neckBack}>
         {spec ? (
@@ -115,8 +147,8 @@ export function Neck({ scaleLength: L, visibleFrets: requestedFrets, stringCount
         <meshStandardMaterial color="#1c1410" roughness={0.5} />
       </mesh>
       {/* body */}
-      <mesh geometry={geo.body} position={[0, -0.07, 0]}>
-        <meshStandardMaterial color="#141519" roughness={0.75} metalness={0} side={THREE.DoubleSide} />
+      <mesh geometry={geo.body} position={[0, -0.06, 0]}>
+        <meshStandardMaterial color="#181b22" roughness={0.45} metalness={0.15} />
       </mesh>
       {/* pickups */}
       {[L * 0.8, L * 0.93].map((x) => (
@@ -149,7 +181,7 @@ export function Neck({ scaleLength: L, visibleFrets: requestedFrets, stringCount
         (inl.double ? [-0.09, 0.09] : [0]).map((z) => (
           <mesh key={`${inl.fret}-${z}`} position={[inl.x, 0.001, z]} rotation={[-Math.PI / 2, 0, 0]}>
             <circleGeometry args={[0.032, 24]} />
-            <meshStandardMaterial color="#efe9dc" roughness={0.3} />
+            <meshStandardMaterial color={boardStyle.inlay} roughness={0.3} />
           </mesh>
         )),
       )}
@@ -182,13 +214,23 @@ export function Neck({ scaleLength: L, visibleFrets: requestedFrets, stringCount
 }
 
 function bodyShape(x0: number, L: number): THREE.Shape {
-  // A generic, original solid-body outline (not modelled on any specific guitar).
+  // Clean, minimalist symmetrical double-cutaway outline with a sculpted waist and rounded lower bout.
   const s = new THREE.Shape();
-  const x1 = L + 1.4;
-  s.moveTo(x0, -0.5);
-  s.bezierCurveTo(x0 + 0.6, -1.4, x1 - 1.2, -2.0, x1, -1.2);
-  s.bezierCurveTo(x1 + 0.5, -0.6, x1 + 0.5, 0.6, x1, 1.2);
-  s.bezierCurveTo(x1 - 1.2, 2.0, x0 + 0.6, 1.4, x0, 0.5);
+  const x1 = L + 1.55;
+  const waistX = (x0 + x1) * 0.46;
+  const boutX = L + 0.55;
+  s.moveTo(x0, -0.45);
+  // Treble cutaway horn → waist → treble lower bout
+  s.bezierCurveTo(x0 - 0.55, -0.7, x0 - 0.75, -1.25, x0 - 0.2, -1.38);
+  s.bezierCurveTo(x0 + 0.35, -1.48, waistX - 0.45, -1.08, waistX, -1.08);
+  s.bezierCurveTo(waistX + 0.55, -1.08, boutX - 0.55, -1.72, boutX, -1.72);
+  // Lower bout around tail
+  s.bezierCurveTo(boutX + 0.75, -1.72, x1 + 0.12, -1.0, x1 + 0.12, 0);
+  s.bezierCurveTo(x1 + 0.12, 1.0, boutX + 0.75, 1.72, boutX, 1.72);
+  // Bass lower bout → waist → bass cutaway horn
+  s.bezierCurveTo(boutX - 0.55, 1.72, waistX + 0.55, 1.08, waistX, 1.08);
+  s.bezierCurveTo(waistX - 0.45, 1.08, x0 + 0.35, 1.48, x0 - 0.2, 1.38);
+  s.bezierCurveTo(x0 - 0.75, 1.25, x0 - 0.55, 0.7, x0, 0.45);
   s.closePath();
   return s;
 }

@@ -251,6 +251,8 @@ function ExportPanel({ onClose }: { onClose: () => void }) {
         guitar={view.guitar}
         finish={view.finish}
         pickguard={view.pickguard}
+        fingerboard={view.fingerboard}
+        neckFrets={view.neckFrets}
         source={source}
         onReady={onReady}
       />

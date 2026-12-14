@@ -12,9 +12,10 @@
 
 import { PLAN_BODY, PLAN_JACK_PLATE, PLAN_KNOBS, PLAN_PICKGUARD, PLAN_PICKUPS, PLAN_SCREWS, PLAN_SELECTOR, PLAN_STRAP_BUTTONS } from "./s-style-plan";
 
-export type GuitarStyle = "classic" | "s-style";
+export type GuitarStyle = "classic" | "s-style" | "t-style" | "single-cut" | "acoustic";
 export type BodyFinish = "sunburst" | "black" | "cream" | "red" | "seafoam" | "midnight";
 export type PickguardColor = "white" | "black" | "mint";
+export type FingerboardWood = "rosewood" | "maple";
 
 export interface Pt {
   u: number;
@@ -37,8 +38,10 @@ export interface BodySpec {
   pickups: PickupSpec[];
   knobs: Pt[];
   /** Pickup selector slot (angle: scene rotation about y, degrees). */
-  selector: Pt & { angle: number };
-  jack: Pt;
+  selector?: Pt & { angle: number };
+  jack?: Pt;
+  /** Acoustic soundhole (when present, renders soundhole, rosette and acoustic bridge). */
+  soundhole?: Pt & { radius: number };
   /** Jack plate outline (e.g. an angled oval), when it is not a plain round socket. */
   jackPlate?: Pt[];
   /** Pickguard / hardware screws. */
@@ -54,6 +57,8 @@ export interface BodySpec {
   /** Headstock outline in inches from the nut (u ≤ 0 toward the tuners), and the tuner posts. */
   headstock: Pt[];
   tuners: Pt[];
+  /** Tuner layout on the headstock (default "inline"). */
+  headstockStyle?: "inline" | "3+3" | "slotted";
 }
 
 /** Inches → scene units for a scale length given in scene units (25.5" scale). */
@@ -134,8 +139,267 @@ function centroid(poly: readonly Pt[]): Pt {
   return { u: poly.reduce((a, p) => a + p.u, 0) / n, v: poly.reduce((a, p) => a + p.v, 0) / n };
 }
 
+/**
+ * T-style: classic single-cutaway slab body (25.5" scale, ~16.0" × 12.75").
+ * Rounded bass shoulder (no upper horn), single treble cutaway, two single-coil pickups
+ * (neck + slanted bridge), two knobs + inline selector on the treble side, and our own
+ * generic swept headstock.
+ */
+export const T_STYLE: BodySpec = {
+  outline: [
+    // Start at neck pocket (bass side), go clockwise around bass shoulder → tail → treble bout → cutaway
+    { u: -8.6, v: 1.1 },
+    { u: -9.8, v: 1.8 },
+    { u: -10.5, v: 3.1 },
+    { u: -10.2, v: 4.5 },
+    { u: -8.9, v: 5.4 },
+    { u: -6.8, v: 5.5 },
+    { u: -4.8, v: 4.9 }, // bass waist
+    { u: -2.4, v: 5.4 },
+    { u: 0.4, v: 6.2 }, // bass lower bout
+    { u: 3.0, v: 6.35 },
+    { u: 5.0, v: 5.3 },
+    { u: 6.0, v: 3.0 },
+    { u: 6.2, v: 0.0 }, // tail
+    { u: 6.0, v: -3.0 },
+    { u: 5.0, v: -5.3 },
+    { u: 3.0, v: -6.35 }, // treble lower bout
+    { u: 0.4, v: -6.2 },
+    { u: -2.4, v: -5.3 },
+    { u: -4.7, v: -4.8 }, // treble waist
+    { u: -6.8, v: -5.4 },
+    { u: -8.8, v: -5.3 },
+    { u: -10.1, v: -4.3 }, // treble horn tip
+    { u: -9.9, v: -3.1 },
+    { u: -8.6, v: -2.6 }, // cutaway inner curve
+    { u: -7.7, v: -2.0 },
+    { u: -7.7, v: -1.1 }, // treble neck pocket
+  ],
+  pickguard: [
+    // Compact curve on the bass (+v) side, extending downward into the treble (-v) cutaway
+    { u: -8.3, v: 1.15 },
+    { u: -8.6, v: 2.2 },
+    { u: -7.5, v: 2.8 },
+    { u: -5.4, v: 2.6 },
+    { u: -3.2, v: 2.2 },
+    { u: -1.6, v: 1.8 },
+    { u: -1.5, v: -1.6 },
+    { u: -2.2, v: -2.3 },
+    { u: -3.2, v: -3.4 },
+    { u: -5.2, v: -3.8 },
+    { u: -7.4, v: -3.6 },
+    { u: -8.4, v: -2.9 },
+    { u: -7.7, v: -2.1 },
+    { u: -7.6, v: -1.15 },
+  ],
+  pickups: [
+    // Neck single-coil (mounted in pickguard)
+    { u: -5.75, v: 0, angle: 0, length: 2.6, width: 0.65 },
+    // Bridge single-coil (slanted, just ahead of saddles)
+    { u: -1.35, v: 0, angle: 8, length: 2.85, width: 0.72 },
+  ],
+  knobs: [
+    { u: 0.5, v: -3.1 },
+    { u: 2.0, v: -3.1 },
+  ],
+  selector: { u: -1.0, v: -3.1, angle: 0 },
+  jack: { u: 3.5, v: -4.4 },
+  screws: [
+    { u: -8.1, v: 2.0 },
+    { u: -5.5, v: 2.3 },
+    { u: -2.0, v: 1.6 },
+    { u: -2.0, v: -1.8 },
+    { u: -4.8, v: -3.4 },
+    { u: -7.4, v: -3.2 },
+  ],
+  strapButtons: [
+    { u: 6.2, v: 0 },
+    { u: -10.3, v: 3.8 },
+  ],
+  bridge: { front: -0.45, back: 1.05, halfWidth: 1.5 },
+  thickness: 1.75,
+  edgeRadius: 0.25,
+  frets: 22,
+  headstock: S_STYLE.headstock.map((p) => ({ ...p })),
+  tuners: S_STYLE.tuners.map((p) => ({ ...p })),
+};
+
+/**
+ * Carved single-cut: classic single-cutaway dual-humbucker proportions (~14.8" body length from
+ * upper bout to tail, 13.0" lower bout, 7.4" waist, 9.3" upper bout, 24 frets). Smooth rounded
+ * bass upper bout with toggle switch, compact treble cutaway horn, treble-side pickguard, two
+ * humbuckers, four knobs in a 2×2 diamond, and a generic symmetrical 3+3 headstock.
+ */
+export const SINGLE_CUT: BodySpec = {
+  outline: [
+    // Neck pocket (bass side, ~fret 17) → smooth rounded bass upper bout → waist → broad lower bout → tail
+    { u: -7.8, v: 1.15 },
+    { u: -8.1, v: 2.3 },
+    { u: -7.7, v: 3.55 },
+    { u: -6.8, v: 4.45 },
+    { u: -5.6, v: 4.65 }, // bass upper bout
+    { u: -4.2, v: 4.2 },
+    { u: -2.6, v: 3.7 }, // bass waist (7.4" wide)
+    { u: -0.9, v: 4.45 },
+    { u: 0.9, v: 5.85 },
+    { u: 2.4, v: 6.5 }, // bass lower bout (13.0" wide)
+    { u: 4.1, v: 6.15 },
+    { u: 5.5, v: 4.85 },
+    { u: 6.35, v: 2.75 },
+    { u: 6.6, v: 0.0 }, // tail
+    { u: 6.35, v: -2.75 },
+    { u: 5.5, v: -4.85 },
+    { u: 4.1, v: -6.15 },
+    { u: 2.4, v: -6.5 }, // treble lower bout
+    { u: 0.9, v: -5.85 },
+    { u: -0.9, v: -4.45 },
+    { u: -2.6, v: -3.7 }, // treble waist
+    { u: -4.2, v: -4.2 },
+    { u: -5.9, v: -4.55 },
+    { u: -7.2, v: -4.2 },
+    { u: -7.9, v: -3.45 }, // treble cutaway horn tip
+    { u: -7.7, v: -2.75 },
+    { u: -6.9, v: -2.3 }, // cutaway inner curve
+    { u: -6.5, v: -1.65 },
+    { u: -6.5, v: -1.15 }, // treble neck pocket
+  ],
+  // Classic single-cut pickguard sitting on the treble (-v) side beside the pickups
+  pickguard: [
+    { u: -5.9, v: -1.55 },
+    { u: -5.8, v: -2.55 },
+    { u: -4.8, v: -3.35 },
+    { u: -3.0, v: -3.35 },
+    { u: -1.4, v: -2.9 },
+    { u: -0.8, v: -2.0 },
+    { u: -0.8, v: -1.55 },
+  ],
+  pickups: [
+    // Neck humbucker (clears a 24-fret fingerboard)
+    { u: -4.85, v: 0, angle: 0, length: 2.75, width: 1.45 },
+    // Bridge humbucker
+    { u: -1.55, v: 0, angle: 0, length: 2.75, width: 1.45 },
+  ],
+  knobs: [
+    { u: 0.5, v: -3.1 },
+    { u: 2.0, v: -2.6 },
+    { u: 1.4, v: -4.3 },
+    { u: 2.9, v: -3.8 },
+  ],
+  selector: { u: -6.6, v: 3.1, angle: 0 },
+  jack: { u: 4.0, v: -4.7 },
+  screws: [
+    { u: -5.5, v: -2.0 },
+    { u: -3.2, v: -3.0 },
+    { u: -1.1, v: -1.8 },
+  ],
+  strapButtons: [
+    { u: 6.6, v: 0 },
+    { u: -7.8, v: 3.3 },
+  ],
+  bridge: { front: -0.35, back: 1.45, halfWidth: 1.65 },
+  thickness: 2.0,
+  edgeRadius: 0.35,
+  frets: 24,
+  // Generic symmetrical 3+3 headstock (original outline, no trademarked open-book notch)
+  headstock: [
+    { u: 0, v: 0.885 },
+    { u: -0.5, v: 0.95 },
+    { u: -1.4, v: 1.35 },
+    { u: -3.6, v: 1.52 },
+    { u: -5.8, v: 1.46 },
+    { u: -6.5, v: 1.1 },
+    { u: -6.7, v: 0.0 },
+    { u: -6.5, v: -1.1 },
+    { u: -5.8, v: -1.46 },
+    { u: -3.6, v: -1.52 },
+    { u: -1.4, v: -1.35 },
+    { u: -0.5, v: -0.95 },
+    { u: 0, v: -0.885 },
+  ],
+  tuners: [
+    { u: -1.8, v: 1.05 },
+    { u: -3.5, v: 1.12 },
+    { u: -5.2, v: 1.05 },
+    { u: -1.8, v: -1.05 },
+    { u: -3.5, v: -1.12 },
+    { u: -5.2, v: -1.05 },
+  ],
+  headstockStyle: "3+3",
+};
+
+/**
+ * Acoustic dreadnought: classic 14-fret-to-body dreadnought (~20.0" long, 15.6" lower bout,
+ * 10.8" waist, 11.5" upper bout, 4.2" deep, 20 frets). Round soundhole with rosette, teardrop
+ * treble-side pickguard, rosewood bridge, and a generic symmetrical 3+3 headstock.
+ */
+export const ACOUSTIC: BodySpec = {
+  outline: [
+    // Neck joint at 14th fret (~u = -11.35) → upper bout → subtle dreadnought waist → wide lower bout → tail
+    { u: -11.35, v: 1.15 },
+    { u: -11.3, v: 3.1 },
+    { u: -10.5, v: 4.8 },
+    { u: -8.6, v: 5.75 }, // bass upper bout (11.5" wide)
+    { u: -6.2, v: 5.65 },
+    { u: -3.8, v: 5.35 }, // bass waist (10.7" wide)
+    { u: -1.0, v: 6.4 },
+    { u: 1.8, v: 7.55 },
+    { u: 3.8, v: 7.8 }, // bass lower bout (15.6" wide)
+    { u: 6.2, v: 7.1 },
+    { u: 7.8, v: 5.2 },
+    { u: 8.5, v: 2.6 },
+    { u: 8.65, v: 0.0 }, // tail
+    { u: 8.5, v: -2.6 },
+    { u: 7.8, v: -5.2 },
+    { u: 6.2, v: -7.1 },
+    { u: 3.8, v: -7.8 }, // treble lower bout
+    { u: 1.8, v: -7.55 },
+    { u: -1.0, v: -6.4 },
+    { u: -3.8, v: -5.35 }, // treble waist
+    { u: -6.2, v: -5.65 },
+    { u: -8.6, v: -5.75 }, // treble upper bout
+    { u: -10.5, v: -4.8 },
+    { u: -11.3, v: -3.1 },
+    { u: -11.35, v: -1.15 },
+  ],
+  // Classic teardrop pickguard on the treble (-v) side of the soundhole
+  pickguard: [
+    { u: -7.8, v: -1.8 },
+    { u: -7.0, v: -2.5 },
+    { u: -5.6, v: -2.55 },
+    { u: -4.2, v: -2.0 },
+    { u: -2.8, v: -2.2 },
+    { u: -2.0, v: -3.4 },
+    { u: -2.4, v: -4.6 },
+    { u: -4.2, v: -4.9 },
+    { u: -6.4, v: -4.4 },
+    { u: -7.7, v: -3.2 },
+  ],
+  pickups: [],
+  knobs: [],
+  soundhole: { u: -5.5, v: 0, radius: 1.95 },
+  strapButtons: [{ u: 8.65, v: 0 }],
+  bridge: { front: -0.5, back: 0.95, halfWidth: 3.0 },
+  thickness: 4.2,
+  edgeRadius: 0.12,
+  frets: 20,
+  headstock: SINGLE_CUT.headstock.map((p) => ({ ...p })),
+  tuners: [
+    { u: -2.0, v: 0.6 },
+    { u: -3.5, v: 0.6 },
+    { u: -5.0, v: 0.6 },
+    { u: -2.0, v: -0.6 },
+    { u: -3.5, v: -0.6 },
+    { u: -5.0, v: -0.6 },
+  ],
+  headstockStyle: "slotted",
+};
+
 export function bodySpec(style: GuitarStyle): BodySpec | null {
-  return style === "s-style" ? S_STYLE : null;
+  if (style === "s-style") return S_STYLE;
+  if (style === "t-style") return T_STYLE;
+  if (style === "single-cut") return SINGLE_CUT;
+  if (style === "acoustic") return ACOUSTIC;
+  return null;
 }
 
 /** Even-odd point-in-polygon on the control points (the rendered curve passes through them). */
@@ -185,4 +449,9 @@ export const PICKGUARDS: Record<PickguardColor, { label: string; color: string }
   white: { label: "White", color: "#f2efe6" },
   black: { label: "Black", color: "#121214" },
   mint: { label: "Mint", color: "#dfe8d6" },
+};
+
+export const FINGERBOARDS: Record<FingerboardWood, { label: string; color: string; inlay: string; glossy?: boolean }> = {
+  rosewood: { label: "Rosewood", color: "#3a2418", inlay: "#ddd3bc" },
+  maple: { label: "Maple", color: "#d8ae6e", inlay: "#1c1814", glossy: true },
 };

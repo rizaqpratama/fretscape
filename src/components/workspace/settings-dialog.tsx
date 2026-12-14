@@ -10,7 +10,15 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tip } from "@/components/ui/tooltip";
-import { FINISHES, PICKGUARDS, type BodyFinish, type GuitarStyle, type PickguardColor } from "@/engine/fretboard/body-styles";
+import {
+  FINGERBOARDS,
+  FINISHES,
+  PICKGUARDS,
+  type BodyFinish,
+  type FingerboardWood,
+  type GuitarStyle,
+  type PickguardColor,
+} from "@/engine/fretboard/body-styles";
 import { useProjectStore, type LabelMode } from "@/stores/project-store";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -68,22 +76,22 @@ export function SettingsDialog() {
             </ToggleGroup>
           </Row>
           <Row label="Guitar" hint="Body style of the 3D guitar">
-            <Select value={view.guitar} onValueChange={(v) => setView({ guitar: v as GuitarStyle })}>
+            <Select
+              value={view.guitar}
+              onValueChange={(v) => {
+                const guitar = v as GuitarStyle;
+                setView({ guitar, ...(guitar === "single-cut" ? { neckFrets: 24 } : {}) });
+              }}
+            >
               <SelectTrigger className="h-8 w-48 text-xs" aria-label="Guitar body">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="s-style">S-style (double cutaway)</SelectItem>
+                <SelectItem value="t-style">T-style (single cutaway)</SelectItem>
+                <SelectItem value="single-cut">Carved single-cut (24 frets)</SelectItem>
+                <SelectItem value="acoustic">Acoustic dreadnought</SelectItem>
                 <SelectItem value="classic">Simple</SelectItem>
-                <SelectItem value="t-style" disabled>
-                  T-style (single cutaway) · planned
-                </SelectItem>
-                <SelectItem value="single-cut" disabled>
-                  Carved single-cut · planned
-                </SelectItem>
-                <SelectItem value="acoustic" disabled>
-                  Acoustic dreadnought · planned
-                </SelectItem>
               </SelectContent>
             </Select>
           </Row>
@@ -110,6 +118,29 @@ export function SettingsDialog() {
                       {p.label}
                     </ToggleGroupItem>
                   ))}
+                </ToggleGroup>
+              </Row>
+              <Row label="Fingerboard">
+                <ToggleGroup
+                  type="single"
+                  value={view.fingerboard}
+                  onValueChange={(v) => v && setView({ fingerboard: v as FingerboardWood })}
+                >
+                  {Object.entries(FINGERBOARDS).map(([id, f]) => (
+                    <ToggleGroupItem key={id} value={id}>
+                      {f.label}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </Row>
+              <Row label="Neck frets">
+                <ToggleGroup
+                  type="single"
+                  value={String(view.neckFrets)}
+                  onValueChange={(v) => v && setView({ neckFrets: Number(v) as 22 | 24 })}
+                >
+                  <ToggleGroupItem value="22">22</ToggleGroupItem>
+                  <ToggleGroupItem value="24">24</ToggleGroupItem>
                 </ToggleGroup>
               </Row>
             </>

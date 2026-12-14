@@ -73,8 +73,11 @@ Known limits (documented, honest):
 ## Guitar models (between phases)
 - ✅ S-style double-cutaway body (default): sunburst / black / cream / red / seafoam / metallic
   midnight, white / black / mint pickguard, three single coils, in-line headstock (D41)
-- ⏳ T-style single-cut, carved single-cut, acoustic dreadnought (procedural, generic shapes)
-- ⏳ Maple fingerboard option, 24-fret necks, wood-grain textures
+- ✅ T-style single-cutaway body (procedural, generic shape, two single coils)
+- ✅ Carved single-cut body (procedural, generic shape, 24 frets, dual humbuckers, 3+3 headstock)
+- ✅ Acoustic dreadnought body (procedural, 14-fret-to-body, soundhole + rosette, rosewood bridge)
+- ✅ Maple fingerboard option (with dark dot inlays) and 24-fret neck option
+- ⏳ Wood-grain textures
 
 ## Phase 5 — SaaS readiness (only when needed)
 - ⏳ Auth, cloud sync, profiles, sharing, public exercise library, subscriptions

@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Eye, Layers, Square, Users, X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChordExplorer } from "@/components/explorer/chord-explorer";
 import { ListenDriver, ListenPanel } from "@/components/listen/listen-panel";
 import { NotationView } from "@/components/notation/notation-view";
@@ -13,6 +13,7 @@ import { debugFrame, exportDebugFrame } from "@/components/fretboard/live-layer"
 import { TabView } from "@/components/tablature/tab-view";
 import { TimelineStrip } from "@/components/tablature/timeline-strip";
 import { TransportBar } from "@/components/transport/transport-bar";
+import { ResizeHandle } from "@/components/ui/resize-handle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tip, TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -78,7 +79,15 @@ function useKeyboardShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      if (
+        el &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "SELECT" ||
+          el.tagName === "TEXTAREA" ||
+          el.isContentEditable ||
+          el.getAttribute("role") === "separator")
+      )
+        return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const s = useProjectStore.getState();
       switch (e.key) {
@@ -210,16 +219,63 @@ function ExerciseBanner() {
   );
 }
 
-function LowerPanel() {
+const DEFAULT_SIDEBAR_WIDTH = 256;
+const MIN_SIDEBAR_WIDTH = 180;
+const MAX_SIDEBAR_WIDTH = 480;
+const MIN_LOWER_HEIGHT = 140;
+const MIN_FRETBOARD_HEIGHT = 140;
+const SIDEBAR_STORAGE_KEY = "fretscape.layout.sidebarWidth";
+const LOWER_STORAGE_KEY = "fretscape.layout.lowerHeight";
+
+function readStoredNumber(key: string): number | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredNumber(key: string, value: number | null) {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, String(Math.round(value)));
+  } catch {
+    // Ignore storage quota / private-mode errors.
+  }
+}
+
+function clamp(v: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function LowerPanel({
+  height,
+  panelRef,
+}: {
+  height: number | null;
+  panelRef: React.RefObject<HTMLDivElement | null>;
+}) {
   const panel = useExplorerStore((s) => s.panel);
   const setPanel = useExplorerStore((s) => s.setPanel);
   // Song views (tab, notation) follow playback; explorers replace the fretboard's content.
   const songView = panel === "tab" || panel === "notation" || panel === "listen";
   return (
     <div
+      ref={panelRef}
+      style={height !== null ? { height } : undefined}
+      data-testid="lower-panel"
       className={cn(
-        "flex flex-col border-t border-border bg-panel",
-        panel === "listen" ? "min-h-[420px] flex-[4]" : !songView || panel === "notation" ? "min-h-[300px] flex-[3]" : "min-h-[180px] flex-[2]",
+        "flex flex-col bg-panel",
+        height !== null
+          ? "max-h-[calc(100%-140px)] min-h-[140px] shrink-0"
+          : panel === "listen"
+            ? "min-h-[420px] flex-[4]"
+            : !songView || panel === "notation"
+              ? "min-h-[300px] flex-[3]"
+              : "min-h-[180px] flex-[2]",
       )}
     >
       <div className="flex items-center gap-2 border-b border-border px-3 pt-1.5">
@@ -286,6 +342,38 @@ export function Workspace() {
   const notices = useProjectStore((s) => s.notices);
   const dismissNotice = useProjectStore((s) => s.dismissNotice);
 
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    const stored = readStoredNumber(SIDEBAR_STORAGE_KEY);
+    return stored !== null ? clamp(stored, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH) : DEFAULT_SIDEBAR_WIDTH;
+  });
+  const [lowerHeight, setLowerHeight] = useState<number | null>(() => {
+    const stored = readStoredNumber(LOWER_STORAGE_KEY);
+    return stored !== null ? Math.max(MIN_LOWER_HEIGHT, stored) : null;
+  });
+
+  const mainRef = useRef<HTMLElement | null>(null);
+  const lowerRef = useRef<HTMLDivElement | null>(null);
+  const sidebarStartRef = useRef(sidebarWidth);
+  const lowerStartRef = useRef(0);
+
+  const updateSidebarWidth = (next: number) => {
+    const clamped = clamp(next, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH);
+    setSidebarWidth(clamped);
+    writeStoredNumber(SIDEBAR_STORAGE_KEY, clamped);
+  };
+
+  const clampLowerHeight = (next: number) => {
+    const mainHeight = mainRef.current?.getBoundingClientRect().height ?? 800;
+    const maxLower = Math.max(MIN_LOWER_HEIGHT, mainHeight - MIN_FRETBOARD_HEIGHT);
+    return clamp(next, MIN_LOWER_HEIGHT, maxLower);
+  };
+
+  const updateLowerHeight = (next: number) => {
+    const clamped = clampLowerHeight(next);
+    setLowerHeight(clamped);
+    writeStoredNumber(LOWER_STORAGE_KEY, clamped);
+  };
+
   useEffect(() => {
     const off = init();
     installDebugHandle();
@@ -299,9 +387,23 @@ export function Workspace() {
         <ListenDriver />
         <Toolbar />
         <div className="flex min-h-0 flex-1">
-          <Sidebar />
-          <main className="flex min-w-0 flex-1 flex-col">
-            <div className="relative min-h-0 flex-[3]">
+          <Sidebar width={sidebarWidth} />
+          <ResizeHandle
+            orientation="vertical"
+            label="Resize sidebar"
+            testId="resize-sidebar"
+            onDragStart={() => {
+              sidebarStartRef.current = sidebarWidth;
+            }}
+            onDrag={(dx) => updateSidebarWidth(sidebarStartRef.current + dx)}
+            onStep={(dx) => updateSidebarWidth(sidebarWidth + dx)}
+            onReset={() => {
+              setSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
+              writeStoredNumber(SIDEBAR_STORAGE_KEY, null);
+            }}
+          />
+          <main ref={mainRef} className="flex min-w-0 flex-1 flex-col">
+            <div className={cn("relative min-h-[140px]", lowerHeight !== null ? "flex-1" : "flex-[3]")}>
               <FretboardCanvas />
               <div className="absolute bottom-3 left-1/2 -translate-x-1/2">
                 <ToggleGroup
@@ -325,7 +427,24 @@ export function Workspace() {
                 </ToggleGroup>
               </div>
             </div>
-            <LowerPanel />
+            <ResizeHandle
+              orientation="horizontal"
+              label="Resize lower panel"
+              testId="resize-lower"
+              onDragStart={() => {
+                lowerStartRef.current = lowerRef.current?.getBoundingClientRect().height ?? 240;
+              }}
+              onDrag={(dy) => updateLowerHeight(lowerStartRef.current - dy)}
+              onStep={(dy) => {
+                const current = lowerRef.current?.getBoundingClientRect().height ?? 240;
+                updateLowerHeight(current - dy);
+              }}
+              onReset={() => {
+                setLowerHeight(null);
+                writeStoredNumber(LOWER_STORAGE_KEY, null);
+              }}
+            />
+            <LowerPanel height={lowerHeight} panelRef={lowerRef} />
           </main>
         </div>
         <TransportBar />

@@ -30,7 +30,7 @@ function Section({ title, children, right }: { title: string; children: React.Re
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ width = 256 }: { width?: number }) {
   const song = useProjectStore((s) => s.song);
   const settings = useProjectStore((s) => s.settings);
   const selectTrack = useProjectStore((s) => s.selectTrack);
@@ -43,7 +43,11 @@ export function Sidebar() {
   for (const n of track.notes) for (const t of n.techniques) techniques.set(t.type, (techniques.get(t.type) ?? 0) + 1);
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col overflow-y-auto border-r border-border bg-panel" data-testid="sidebar">
+    <aside
+      style={{ width }}
+      className="flex shrink-0 flex-col overflow-y-auto bg-panel"
+      data-testid="sidebar"
+    >
       <Section title="Tracks" right={<span className="text-[11px] text-muted">{song.tracks.length}</span>}>
         <ul className="flex flex-col gap-1">
           {song.tracks.map((t) => {

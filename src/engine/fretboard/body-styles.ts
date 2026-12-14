@@ -11,6 +11,7 @@
  */
 
 import { PLAN_BODY, PLAN_JACK_PLATE, PLAN_KNOBS, PLAN_PICKGUARD, PLAN_PICKUPS, PLAN_SCREWS, PLAN_SELECTOR, PLAN_STRAP_BUTTONS } from "./s-style-plan";
+import { T_PLAN_BODY, T_PLAN_PICKGUARD } from "./t-style-plan";
 
 export type GuitarStyle = "classic" | "s-style" | "t-style" | "single-cut" | "acoustic";
 export type BodyFinish = "sunburst" | "black" | "cream" | "red" | "seafoam" | "midnight";
@@ -140,85 +141,42 @@ function centroid(poly: readonly Pt[]): Pt {
 }
 
 /**
- * T-style: classic single-cutaway slab body (25.5" scale, ~16.0" × 12.75").
- * Rounded bass shoulder (no upper horn), single treble cutaway, two single-coil pickups
- * (neck + slanted bridge), two knobs + inline selector on the treble side, and our own
- * generic swept headstock.
+ * T-style: classic single-cutaway slab body measured from the user-supplied 1:1 CAD plan
+ * (Fender-Telecaster.pdf, 25.5" scale, 15.95" × 12.75"). Rounded bass shoulder, single treble
+ * cutaway, two single-coil pickups (neck + slanted bridge), two knobs + inline selector along
+ * the treble control plate, and our own generic swept headstock (D41).
  */
 export const T_STYLE: BodySpec = {
-  outline: [
-    // Start at neck pocket (bass side), go clockwise around bass shoulder → tail → treble bout → cutaway
-    { u: -8.6, v: 1.1 },
-    { u: -9.8, v: 1.8 },
-    { u: -10.5, v: 3.1 },
-    { u: -10.2, v: 4.5 },
-    { u: -8.9, v: 5.4 },
-    { u: -6.8, v: 5.5 },
-    { u: -4.8, v: 4.9 }, // bass waist
-    { u: -2.4, v: 5.4 },
-    { u: 0.4, v: 6.2 }, // bass lower bout
-    { u: 3.0, v: 6.35 },
-    { u: 5.0, v: 5.3 },
-    { u: 6.0, v: 3.0 },
-    { u: 6.2, v: 0.0 }, // tail
-    { u: 6.0, v: -3.0 },
-    { u: 5.0, v: -5.3 },
-    { u: 3.0, v: -6.35 }, // treble lower bout
-    { u: 0.4, v: -6.2 },
-    { u: -2.4, v: -5.3 },
-    { u: -4.7, v: -4.8 }, // treble waist
-    { u: -6.8, v: -5.4 },
-    { u: -8.8, v: -5.3 },
-    { u: -10.1, v: -4.3 }, // treble horn tip
-    { u: -9.9, v: -3.1 },
-    { u: -8.6, v: -2.6 }, // cutaway inner curve
-    { u: -7.7, v: -2.0 },
-    { u: -7.7, v: -1.1 }, // treble neck pocket
-  ],
-  pickguard: [
-    // Compact curve on the bass (+v) side, extending downward into the treble (-v) cutaway
-    { u: -8.3, v: 1.15 },
-    { u: -8.6, v: 2.2 },
-    { u: -7.5, v: 2.8 },
-    { u: -5.4, v: 2.6 },
-    { u: -3.2, v: 2.2 },
-    { u: -1.6, v: 1.8 },
-    { u: -1.5, v: -1.6 },
-    { u: -2.2, v: -2.3 },
-    { u: -3.2, v: -3.4 },
-    { u: -5.2, v: -3.8 },
-    { u: -7.4, v: -3.6 },
-    { u: -8.4, v: -2.9 },
-    { u: -7.7, v: -2.1 },
-    { u: -7.6, v: -1.15 },
-  ],
+  outline: T_PLAN_BODY.map(pt),
+  pickguard: T_PLAN_PICKGUARD.map(pt),
   pickups: [
     // Neck single-coil (mounted in pickguard)
     { u: -5.75, v: 0, angle: 0, length: 2.6, width: 0.65 },
-    // Bridge single-coil (slanted, just ahead of saddles)
+    // Bridge single-coil (slanted, aligned to CAD bridge pickup route)
     { u: -1.35, v: 0, angle: 8, length: 2.85, width: 0.72 },
   ],
+  // Aligned to the CAD control plate (v = -3.62", u = -2.33" .. +3.24")
   knobs: [
-    { u: 0.5, v: -3.1 },
-    { u: 2.0, v: -3.1 },
+    { u: 0.55, v: -3.62 },
+    { u: 2.25, v: -3.62 },
   ],
-  selector: { u: -1.0, v: -3.1, angle: 0 },
-  jack: { u: 3.5, v: -4.4 },
+  selector: { u: -1.35, v: -3.62, angle: 0 },
+  jack: { u: 3.8, v: -4.8 },
   screws: [
-    { u: -8.1, v: 2.0 },
-    { u: -5.5, v: 2.3 },
-    { u: -2.0, v: 1.6 },
-    { u: -2.0, v: -1.8 },
-    { u: -4.8, v: -3.4 },
-    { u: -7.4, v: -3.2 },
+    { u: -8.5, v: 3.0 },
+    { u: -6.8, v: 4.1 },
+    { u: -3.4, v: 3.0 },
+    { u: -1.8, v: 1.5 },
+    { u: -2.2, v: -2.5 },
+    { u: -6.4, v: -2.2 },
   ],
   strapButtons: [
-    { u: 6.2, v: 0 },
-    { u: -10.3, v: 3.8 },
+    { u: 5.95, v: 0 },
+    { u: -9.8, v: 3.5 },
   ],
   bridge: { front: -0.45, back: 1.05, halfWidth: 1.5 },
   thickness: 1.75,
-  edgeRadius: 0.25,
+  edgeRadius: 0.2,
   frets: 22,
   headstock: S_STYLE.headstock.map((p) => ({ ...p })),
   tuners: S_STYLE.tuners.map((p) => ({ ...p })),
